@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createClient, type Client, type InArgs, type ResultSet } from "@libsql/client";
+import { knownStockSplits } from "@/lib/corporate-actions";
 
 type TransactionMode = "write" | "read" | "deferred";
 
@@ -142,6 +143,11 @@ const schemaStatements = [
     value TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS data_migrations (
+    id TEXT PRIMARY KEY,
+    details TEXT NOT NULL,
+    applied_at TEXT NOT NULL
+  )`,
 ];
 
 async function ensureUserColumns() {
@@ -179,6 +185,102 @@ async function ensureLeagueEntryColumns() {
   });
 }
 
+async function applyKnownStockSplitMigrations() {
+  const database = getClient();
+
+  for (const action of knownStockSplits) {
+    const migration = await database.execute({
+      sql: "SELECT id FROM data_migrations WHERE id = ? LIMIT 1",
+      args: [action.id],
+    });
+    if (migration.rows.length > 0) continue;
+
+    const details = JSON.stringify({
+      type: "stock_split",
+      symbol: action.symbol,
+      market: action.market,
+      effectiveAt: action.effectiveAt,
+      priceMultiplier: action.priceMultiplier,
+      sourceUrl: action.sourceUrl,
+    });
+
+    await database.batch(
+      [
+        {
+          sql: `UPDATE price_snapshots
+                SET price = price * ?
+                WHERE captured_at < ?
+                  AND league_entry_id IN (
+                    SELECT league_entries.id
+                    FROM league_entries
+                    JOIN leagues ON leagues.id = league_entries.league_id
+                    WHERE league_entries.market = ?
+                      AND UPPER(league_entries.symbol) = ?
+                      AND leagues.starts_at < ?
+                  )
+                  AND NOT EXISTS (SELECT 1 FROM data_migrations WHERE id = ?)`,
+          args: [action.priceMultiplier, action.effectiveAt, action.market, action.symbol, action.effectiveAt, action.id],
+        },
+        {
+          sql: `UPDATE league_entries
+                SET start_price = start_price * ?,
+                    current_price = CASE
+                      WHEN current_price IS NOT NULL AND (last_price_at IS NULL OR last_price_at < ?)
+                        THEN current_price * ?
+                      ELSE current_price
+                    END,
+                    early_confirm_price = CASE
+                      WHEN early_confirm_price IS NOT NULL AND early_confirmed_at < ?
+                        THEN early_confirm_price * ?
+                      ELSE early_confirm_price
+                    END,
+                    end_price = CASE
+                      WHEN end_price IS NOT NULL AND ended_at < ?
+                        THEN end_price * ?
+                      ELSE end_price
+                    END,
+                    ranking_price = CASE
+                      WHEN ranking_price IS NOT NULL
+                        AND ((early_confirmed_at IS NOT NULL AND early_confirmed_at < ?)
+                          OR (ended_at IS NOT NULL AND ended_at < ?))
+                        THEN ranking_price * ?
+                      ELSE ranking_price
+                    END,
+                    updated_at = ?
+                WHERE market = ?
+                  AND UPPER(symbol) = ?
+                  AND league_id IN (SELECT id FROM leagues WHERE starts_at < ?)
+                  AND NOT EXISTS (SELECT 1 FROM data_migrations WHERE id = ?)`,
+          args: [
+            action.priceMultiplier,
+            action.effectiveAt,
+            action.priceMultiplier,
+            action.effectiveAt,
+            action.priceMultiplier,
+            action.effectiveAt,
+            action.priceMultiplier,
+            action.effectiveAt,
+            action.effectiveAt,
+            action.priceMultiplier,
+            nowIso(),
+            action.market,
+            action.symbol,
+            action.effectiveAt,
+            action.id,
+          ],
+        },
+        {
+          sql: `INSERT INTO data_migrations (id, details, applied_at)
+                SELECT ?, ?, ?
+                WHERE NOT EXISTS (SELECT 1 FROM data_migrations WHERE id = ?)`,
+          args: [action.id, details, nowIso(), action.id],
+        },
+      ],
+      "write"
+    );
+  }
+}
+
 async function ensureSchema() {
   if (!schemaReady) {
     schemaReady = getClient().batch(
@@ -187,6 +289,7 @@ async function ensureSchema() {
     ).then(async () => {
       await ensureUserColumns();
       await ensureLeagueEntryColumns();
+      await applyKnownStockSplitMigrations();
     });
   }
   await schemaReady;
