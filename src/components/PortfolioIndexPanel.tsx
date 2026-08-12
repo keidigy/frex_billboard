@@ -1,0 +1,71 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { LineChart, type ChartSeries } from "@/components/LineChart";
+
+export function PortfolioIndexPanel({ value, series }: { value: number; series: ChartSeries[] }) {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape, true);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape, true);
+    };
+  }, [close, open]);
+
+  return (
+    <>
+      <button
+        className="index-box index-box-button"
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      >
+        <span>Normalized Portfolio Index</span>
+        <strong>{value.toFixed(2)}</strong>
+        <small>동일 비중 1000 · 리밸런싱 반영</small>
+      </button>
+      {open ? (
+        <div className="npi-overlay" role="presentation" onClick={close}>
+          <section
+            className="npi-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="npi-dialog-title"
+            onClick={(event) => {
+              event.stopPropagation();
+              close();
+            }}
+          >
+            <div className="npi-dialog-head">
+              <div>
+                <p className="eyebrow">Normalized Portfolio Index</p>
+                <h2 id="npi-dialog-title">NPI 추이</h2>
+              </div>
+              <strong>{value.toFixed(2)}</strong>
+              <button
+                className="npi-close"
+                type="button"
+                aria-label="NPI 추이 닫기"
+                onClick={close}
+                autoFocus
+              >
+                ×
+              </button>
+            </div>
+            <LineChart series={series} mode="index" />
+          </section>
+        </div>
+      ) : null}
+    </>
+  );
+}

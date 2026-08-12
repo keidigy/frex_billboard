@@ -1,8 +1,9 @@
 import { earlyConfirmAction } from "@/lib/actions";
 import { formatDateTime, formatMoney, formatPct, leagueTypeLabel } from "@/lib/format";
-import { canEarlyConfirm, canRegister, getDashboardRowsForLeague, getPriceSeries, getRankedEntriesForLeague, getRebalancedPortfolioIndex, getVisibleLeagues } from "@/lib/leagues";
+import { canEarlyConfirm, canRegister, getDashboardRowsForLeague, getPriceSeries, getRankedEntriesForLeague, getRebalancedPortfolioIndex, getRebalancedPortfolioIndexSeries, getVisibleLeagues } from "@/lib/leagues";
 import type { User } from "@/lib/types";
 import { LineChart } from "@/components/LineChart";
+import { PortfolioIndexPanel } from "@/components/PortfolioIndexPanel";
 
 function rowClass(rank: number) {
   if (rank === 1) return "rank gold";
@@ -12,29 +13,33 @@ function rowClass(rank: number) {
 }
 
 export async function Dashboard({ user }: { user: User }) {
-  const leagues = await getVisibleLeagues();
-  const portfolio = await getRebalancedPortfolioIndex();
-  const leagueViews = await Promise.all(
-    leagues.map(async (league) => {
-      const ranked = await getRankedEntriesForLeague(league.id);
-      const dashboardRows = await getDashboardRowsForLeague(league);
-      const registerOpen = await canRegister(league);
-      const earlyOpen = await canEarlyConfirm(league);
-      const chartSeries = await Promise.all(
-        ranked.slice(0, 5).map(async (entry) => ({
-          label: entry.real_name,
-          values: (await getPriceSeries(entry.id)).map((point) => ({
-            date: point.date,
-            close: point.close,
-            currency: entry.currency,
-            value: ((point.close - entry.start_price) / entry.start_price) * 100,
-          })),
-        }))
-      );
+  const [leagues, portfolio] = await Promise.all([getVisibleLeagues(), getRebalancedPortfolioIndex()]);
+  const [portfolioSeries, leagueViews] = await Promise.all([
+    getRebalancedPortfolioIndexSeries(portfolio),
+    Promise.all(
+      leagues.map(async (league) => {
+        const [ranked, dashboardRows, registerOpen, earlyOpen] = await Promise.all([
+          getRankedEntriesForLeague(league.id),
+          getDashboardRowsForLeague(league),
+          canRegister(league),
+          canEarlyConfirm(league),
+        ]);
+        const chartSeries = await Promise.all(
+          ranked.slice(0, 5).map(async (entry) => ({
+            label: entry.real_name,
+            values: (await getPriceSeries(entry.id)).map((point) => ({
+              date: point.date,
+              close: point.close,
+              currency: entry.currency,
+              value: ((point.close - entry.start_price) / entry.start_price) * 100,
+            })),
+          }))
+        );
 
-      return { league, dashboardRows, registerOpen, earlyOpen, chartSeries };
-    })
-  );
+        return { league, dashboardRows, registerOpen, earlyOpen, chartSeries };
+      })
+    ),
+  ]);
 
   return (
     <>
@@ -44,11 +49,7 @@ export async function Dashboard({ user }: { user: User }) {
           <h1>대시보드</h1>
           <p className="subtle">현재 열려 있거나 진행 중인 단기, 중기, 장기 리그 순위와 수익률 추이를 보여줍니다.</p>
         </div>
-        <div className="index-box">
-          <span>Normalized Portfolio Index</span>
-          <strong>{portfolio.toFixed(2)}</strong>
-          <small>동일 비중 1000 · 리밸런싱 반영</small>
-        </div>
+        <PortfolioIndexPanel value={portfolio} series={[{ label: "NPI", values: portfolioSeries }]} />
       </section>
 
       <section className="dashboard-grid">

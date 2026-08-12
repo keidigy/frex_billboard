@@ -1,4 +1,4 @@
-type Series = {
+export type ChartSeries = {
   label: string;
   values: { date: string; value: number; close?: number; currency?: string }[];
 };
@@ -10,16 +10,22 @@ function shortDate(iso: string) {
   return `${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}`;
 }
 
-function pointTitle(label: string, point: Series["values"][number]) {
+function pointTitle(label: string, point: ChartSeries["values"][number], mode: "percentage" | "index") {
   const close = typeof point.close === "number" ? ` · 종가 ${point.close.toLocaleString()}${point.currency ? ` ${point.currency}` : ""}` : "";
-  return `${label} · ${shortDate(point.date)} · ${point.value.toFixed(2)}%${close}`;
+  const value = mode === "index" ? point.value.toFixed(2) : `${point.value.toFixed(2)}%`;
+  return `${label} · ${shortDate(point.date)} · ${value}${close}`;
 }
 
-export function LineChart({ series }: { series: Series[] }) {
+export function LineChart({ series, mode = "percentage" }: { series: ChartSeries[]; mode?: "percentage" | "index" }) {
   const all = series.flatMap((item) => item.values.map((point) => point.value));
   const dates = Array.from(new Set(series.flatMap((item) => item.values.map((point) => point.date)))).sort();
-  const min = Math.min(-5, ...all);
-  const max = Math.max(5, ...all);
+  const rawMin = Math.min(...all);
+  const rawMax = Math.max(...all);
+  const spread = rawMax - rawMin;
+  const padding = Math.max(mode === "index" ? 5 : 1, spread * 0.12);
+  const min = mode === "index" ? Math.min(1000, rawMin) - padding : Math.min(-5, rawMin);
+  const max = mode === "index" ? Math.max(1000, rawMax) + padding : Math.max(5, rawMax);
+  const baseline = mode === "index" ? 1000 : 0;
   const width = 360;
   const height = 184;
   const padX = 24;
@@ -35,12 +41,12 @@ export function LineChart({ series }: { series: Series[] }) {
   return (
     <div className="chart-wrap">
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="수익률 추이">
-        <line x1={padX} x2={width - padX} y1={y(0)} y2={y(0)} className="chart-zero" />
+        <line x1={padX} x2={width - padX} y1={y(baseline)} y2={y(baseline)} className="chart-zero" />
         <text x={padX} y={y(max) - 4} className="chart-axis-label">
-          {max.toFixed(1)}%
+          {mode === "index" ? max.toFixed(1) : `${max.toFixed(1)}%`}
         </text>
         <text x={padX} y={y(min) + 12} className="chart-axis-label">
-          {min.toFixed(1)}%
+          {mode === "index" ? min.toFixed(1) : `${min.toFixed(1)}%`}
         </text>
         {series.map((item, seriesIndex) => {
           const points = item.values.length
@@ -60,7 +66,7 @@ export function LineChart({ series }: { series: Series[] }) {
               <polyline points={path} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
               {points.map((point) => (
                 <circle key={`${item.label}-${point.date}`} cx={x(point.date)} cy={y(point.value)} r="3.2" fill={color} stroke="white" strokeWidth="1.4">
-                  <title>{pointTitle(item.label, point)}</title>
+                  <title>{pointTitle(item.label, point, mode)}</title>
                 </circle>
               ))}
             </g>
@@ -72,7 +78,9 @@ export function LineChart({ series }: { series: Series[] }) {
           </text>
         ))}
       </svg>
-      <p className="chart-caption">점은 수집된 일별 종가이며, 선은 시작가 대비 수익률입니다.</p>
+      <p className="chart-caption">
+        {mode === "index" ? "점은 일별 리밸런싱이 반영된 NPI입니다." : "점은 수집된 일별 종가이며, 선은 시작가 대비 수익률입니다."}
+      </p>
       <div className="chart-legend">
         {series.map((item, index) => (
           <span key={item.label}>

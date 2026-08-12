@@ -3,7 +3,7 @@ import { entryBasisPrice } from "@/lib/entry-basis";
 import { buildFinalizationPatch, pickFinalClose } from "@/lib/finalization";
 import { isRegistrationOpenAt } from "@/lib/league-registration";
 import { historicalCloses, insertPriceSnapshot } from "@/lib/markets";
-import { calculateRebalancedPortfolioIndex } from "@/lib/portfolio";
+import { calculateRebalancedPortfolioIndex, calculateRebalancedPortfolioIndexSeries } from "@/lib/portfolio";
 import type { League, LeagueEntry, LeagueEntryWithUser, LeagueType, RankedEntry } from "@/lib/types";
 
 function kstUtcIso(year: number, month: number, day: number, hour = 5) {
@@ -421,4 +421,59 @@ export async function getRebalancedPortfolioIndex() {
   );
 
   return calculateRebalancedPortfolioIndex(segments, 1000);
+}
+
+export async function getRebalancedPortfolioIndexSeries(currentValue?: number) {
+  const leagues = (await getStartedLeagues()).slice().sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  if (leagues.length === 0) return [{ date: (await getDebugNow()).toISOString(), value: currentValue ?? 1000 }];
+
+  const placeholders = leagues.map(() => "?").join(",");
+  const entries = await dbAll<{ id: string; league_id: string; start_price: number }>(
+    `SELECT id, league_id, start_price
+     FROM league_entries
+     WHERE league_id IN (${placeholders})
+       AND disqualified = 0
+       AND start_price_finalized_at IS NOT NULL`,
+    leagues.map((league) => league.id)
+  );
+  const entryIds = entries.map((entry) => entry.id);
+  const snapshots = entryIds.length
+    ? await dbAll<{ league_entry_id: string; date: string; price: number }>(
+        `SELECT league_entry_id, captured_at AS date, price
+         FROM price_snapshots
+         WHERE league_entry_id IN (${entryIds.map(() => "?").join(",")})
+         ORDER BY captured_at ASC`,
+        entryIds
+      )
+    : [];
+  const snapshotsByEntry = new Map<string, { date: string; price: number }[]>();
+  for (const snapshot of snapshots) {
+    const points = snapshotsByEntry.get(snapshot.league_entry_id) ?? [];
+    points.push({ date: snapshot.date, price: snapshot.price });
+    snapshotsByEntry.set(snapshot.league_entry_id, points);
+  }
+
+  const points = calculateRebalancedPortfolioIndexSeries(
+    leagues.map((league) => ({
+      leagueType: league.league_type,
+      startsAt: league.starts_at,
+      entries: entries
+        .filter((entry) => entry.league_id === league.id)
+        .map((entry) => ({ startPrice: entry.start_price, snapshots: snapshotsByEntry.get(entry.id) ?? [] })),
+    })),
+    1000
+  );
+  const now = await getDebugNow();
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+  const value = currentValue ?? (await getRebalancedPortfolioIndex());
+  const last = points.at(-1);
+  if (last?.date === today) last.value = value;
+  else points.push({ date: today, value });
+
+  return points;
 }

@@ -228,6 +228,18 @@ h2 {
   padding: 18px;
 }
 
+.index-box-button {
+  border: 0;
+  text-align: left;
+  transition: box-shadow 160ms ease, transform 160ms ease;
+}
+
+.index-box-button:hover,
+.index-box-button:focus-visible {
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.24);
+  transform: translateY(-2px);
+}
+
 .index-box span,
 .index-box small {
   color: #cbd5e1;
@@ -239,6 +251,62 @@ h2 {
   font-size: 34px;
   line-height: 1.1;
   margin: 6px 0;
+}
+
+.npi-overlay {
+  align-items: center;
+  backdrop-filter: blur(7px);
+  background: rgba(15, 23, 42, 0.42);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 24px;
+  position: fixed;
+  z-index: 100;
+}
+
+.npi-dialog {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.32);
+  cursor: pointer;
+  max-height: calc(100vh - 48px);
+  max-width: 920px;
+  overflow: auto;
+  padding: 22px;
+  width: 100%;
+}
+
+.npi-dialog .chart-wrap {
+  margin-top: 18px;
+}
+
+.npi-dialog .chart-wrap svg {
+  max-height: 480px;
+}
+
+.npi-dialog-head {
+  align-items: center;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: 1fr auto auto;
+}
+
+.npi-dialog-head > strong {
+  font-size: 30px;
+}
+
+.npi-close {
+  align-items: center;
+  background: var(--panel-strong);
+  color: #334155;
+  display: inline-flex;
+  font-size: 24px;
+  height: 38px;
+  justify-content: center;
+  padding: 0;
+  width: 38px;
 }
 
 .dashboard-grid {
@@ -840,5 +908,22 @@ h2 {
 
   .adjust-row {
     grid-template-columns: 1fr;
+  }
+
+  .npi-overlay {
+    padding: 12px;
+  }
+
+  .npi-dialog {
+    max-height: calc(100vh - 24px);
+    padding: 16px;
+  }
+
+  .npi-dialog-head {
+    gap: 10px;
+  }
+
+  .npi-dialog-head > strong {
+    font-size: 22px;
   }
 }
