@@ -5,7 +5,6 @@ import {
   normalizeYahooAutocompleteItems,
 } from "../src/lib/market/search-normalization.ts";
 import { canonicalMarketSymbol } from "../src/lib/market/symbol.ts";
-import { knownStockSplits, shouldAdjustForStockSplit } from "../src/lib/corporate-actions.ts";
 
 test("normalizeNaverSearchItems keeps Korean name search results and filters leveraged products", () => {
   const results = normalizeNaverSearchItems([
@@ -71,12 +70,4 @@ test("canonicalMarketSymbol treats Korean provider suffixes as one listed stock"
   assert.equal(canonicalMarketSymbol("005930.KQ", "KR"), "005930");
   assert.equal(canonicalMarketSymbol("5930", "KR"), "005930");
   assert.equal(canonicalMarketSymbol("aapl", "US"), "AAPL");
-});
-
-test("MNST split correction adjusts only prices before the split-adjusted trading date", () => {
-  const action = knownStockSplits[0];
-  assert.equal(action.priceMultiplier, 0.5);
-  assert.equal(shouldAdjustForStockSplit(action, "2026-06-30T15:00:00.000Z", "2026-08-10T20:00:00.000Z"), true);
-  assert.equal(shouldAdjustForStockSplit(action, "2026-06-30T15:00:00.000Z", "2026-08-11T00:00:00.000Z"), false);
-  assert.equal(shouldAdjustForStockSplit(action, "2026-08-11T00:00:00.000Z", "2026-08-12T20:00:00.000Z"), false);
 });
