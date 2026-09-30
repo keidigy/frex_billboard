@@ -119,6 +119,15 @@ td small {
   max-width: 118px;
 }
 
+.stock-cell.has-selection-reason {
+  cursor: help;
+}
+
+.stock-cell.has-selection-reason strong {
+  text-decoration: underline dotted #94a3b8;
+  text-underline-offset: 3px;
+}
+
 .app-shell {
   min-height: 100vh;
 }

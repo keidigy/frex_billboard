@@ -1,7 +1,7 @@
 import { earlyConfirmAction } from "@/lib/actions";
 import { formatDateTime, formatMoney, formatPct, leagueTypeLabel } from "@/lib/format";
 import { canEarlyConfirm, canRegister, getDashboardRowsForLeague, getPriceSeries, getRankedEntriesForLeague, getRebalancedPortfolioIndex, getRebalancedPortfolioIndexSeries, getVisibleLeagues } from "@/lib/leagues";
-import type { User } from "@/lib/types";
+import type { LeagueType, User } from "@/lib/types";
 import { LineChart } from "@/components/LineChart";
 import { PortfolioIndexPanel } from "@/components/PortfolioIndexPanel";
 
@@ -10,6 +10,12 @@ function rowClass(rank: number) {
   if (rank === 2) return "rank silver";
   if (rank === 3) return "rank bronze";
   return "";
+}
+
+function selectionReasonTooltip(leagueType: LeagueType, stockName: string, symbol: string, reason: string | null) {
+  if (leagueType === "S") return undefined;
+  const normalizedReason = reason?.trim();
+  return normalizedReason ? `${stockName} (${symbol})\n선정 사유: ${normalizedReason}` : undefined;
 }
 
 export async function Dashboard({ user }: { user: User }) {
@@ -104,11 +110,13 @@ export async function Dashboard({ user }: { user: User }) {
 
                       if (row.kind === "pending") {
                         const entry = row.entry;
+                        const reasonTooltip = selectionReasonTooltip(league.league_type, entry.stock_name, entry.symbol, entry.reason);
+                        const stockTitle = league.league_type === "S" ? `${entry.stock_name} (${entry.symbol})` : reasonTooltip;
                         return (
                           <tr key={entry.id} className="inactive-rank">
                             <td>예정</td>
                             <td>{entry.real_name}</td>
-                            <td className="stock-cell" title={`${entry.stock_name} (${entry.symbol})`}>
+                            <td className={reasonTooltip ? "stock-cell has-selection-reason" : "stock-cell"} title={stockTitle}>
                               <strong>{entry.stock_name}</strong>
                               <small>
                                 {entry.symbol} · {row.status}
@@ -123,11 +131,13 @@ export async function Dashboard({ user }: { user: User }) {
                       }
 
                       const entry = row.entry;
+                      const reasonTooltip = selectionReasonTooltip(league.league_type, entry.stock_name, entry.symbol, entry.reason);
+                      const stockTitle = league.league_type === "S" ? `${entry.stock_name} (${entry.symbol})` : reasonTooltip;
                       return (
                         <tr key={entry.id} className={rowClass(entry.rank)}>
                           <td>{entry.rank}</td>
                           <td>{entry.real_name}</td>
-                          <td className="stock-cell" title={`${entry.stock_name} (${entry.symbol})`}>
+                          <td className={reasonTooltip ? "stock-cell has-selection-reason" : "stock-cell"} title={stockTitle}>
                             <strong>{entry.stock_name}</strong>
                             <small>
                               {entry.symbol} · {entry.currency}
