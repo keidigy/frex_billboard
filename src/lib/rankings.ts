@@ -1,4 +1,4 @@
-import { getAllLeagues, getRankedEntriesForLeague } from "@/lib/leagues";
+import { getAllLeagues, getEntriesByLeague, rankEntries } from "@/lib/leagues";
 
 export type HistoricalRankingMode = "medal" | "score";
 
@@ -25,10 +25,11 @@ function leagueWeight(type: string) {
 
 export async function getHistoricalRankings(mode: HistoricalRankingMode) {
   const leagues = await getAllLeagues();
+  const groups = await getEntriesByLeague(leagues);
   const byUser = new Map<string, HistoricalRankingRow>();
 
   for (const league of leagues) {
-    const ranked = await getRankedEntriesForLeague(league.id);
+    const ranked = rankEntries(groups.get(league.id)!);
     for (const entry of ranked) {
       const existing =
         byUser.get(entry.user_id) ??

@@ -1,6 +1,7 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { earlyConfirmAction } from "@/lib/actions";
 import { formatDateTime, formatMoney, formatPct, leagueTypeLabel } from "@/lib/format";
-import { canEarlyConfirm, canRegister, getDashboardRowsForLeague, getPriceSeries, getRankedEntriesForLeague, getRebalancedPortfolioIndex, getRebalancedPortfolioIndexSeries, getVisibleLeagues } from "@/lib/leagues";
+import { canEarlyConfirm, canRegister, getLeagueViews, getPriceSeriesByEntry, getRebalancedPortfolioIndex, getVisibleLeagues } from "@/lib/leagues";
 import type { LeagueType, User } from "@/lib/types";
 import { LineChart } from "@/components/LineChart";
 import { PortfolioIndexPanel } from "@/components/PortfolioIndexPanel";
@@ -19,33 +20,22 @@ function selectionReasonTooltip(leagueType: LeagueType, stockName: string, symbo
 }
 
 export async function Dashboard({ user }: { user: User }) {
-  const [leagues, portfolio] = await Promise.all([getVisibleLeagues(), getRebalancedPortfolioIndex()]);
-  const [portfolioSeries, leagueViews] = await Promise.all([
-    getRebalancedPortfolioIndexSeries(portfolio),
-    Promise.all(
-      leagues.map(async (league) => {
-        const [ranked, dashboardRows, registerOpen, earlyOpen] = await Promise.all([
-          getRankedEntriesForLeague(league.id),
-          getDashboardRowsForLeague(league),
-          canRegister(league),
-          canEarlyConfirm(league),
-        ]);
-        const chartSeries = await Promise.all(
-          ranked.slice(0, 5).map(async (entry) => ({
-            label: entry.real_name,
-            values: (await getPriceSeries(entry.id)).map((point) => ({
-              date: point.date,
-              close: point.close,
-              currency: entry.currency,
-              value: ((point.close - entry.start_price) / entry.start_price) * 100,
-            })),
-          }))
-        );
-
-        return { league, dashboardRows, registerOpen, earlyOpen, chartSeries };
-      })
-    ),
+  const [views, portfolio] = await Promise.all([
+    getVisibleLeagues().then(getLeagueViews), getRebalancedPortfolioIndex(),
   ]);
+  const prices = await getPriceSeriesByEntry(views.flatMap(view => view.ranked.slice(0, 5).map(entry => entry.id)));
+  const leagueViews = await Promise.all(views.map(async ({ league, ranked, rows }) => ({
+    league, dashboardRows: rows,
+    registerOpen: await canRegister(league),
+    earlyOpen: await canEarlyConfirm(league),
+    chartSeries: ranked.slice(0, 5).map(entry => ({
+      label: entry.real_name,
+      values: (prices.get(entry.id) ?? []).map(point => ({
+        ...point, currency: entry.currency,
+        value: ((point.close - entry.start_price) / entry.start_price) * 100,
+      })),
+    })),
+  })));
 
   return (
     <>
@@ -55,7 +45,7 @@ export async function Dashboard({ user }: { user: User }) {
           <h1>대시보드</h1>
           <p className="subtle">현재 열려 있거나 진행 중인 단기, 중기, 장기 리그 순위와 수익률 추이를 보여줍니다.</p>
         </div>
-        <PortfolioIndexPanel value={portfolio} series={[{ label: "NPI", values: portfolioSeries }]} />
+        <PortfolioIndexPanel value={portfolio} />
       </section>
 
       <section className="dashboard-grid">
@@ -150,9 +140,9 @@ export async function Dashboard({ user }: { user: User }) {
                             {earlyOpen && entry.user_id === user.id && entry.early_confirmed === 0 ? (
                               <form action={earlyConfirmAction}>
                                 <input type="hidden" name="entryId" value={entry.id} />
-                                <button className="small-button" type="submit">
+                                <SubmitButton className="small-button">
                                   확정
-                                </button>
+                                </SubmitButton>
                               </form>
                             ) : null}
                           </td>

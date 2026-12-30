@@ -3,12 +3,26 @@
 import { useCallback, useEffect, useState } from "react";
 import { LineChart, type ChartSeries } from "@/components/LineChart";
 
-export function PortfolioIndexPanel({ value, series }: { value: number; series: ChartSeries[] }) {
+export function PortfolioIndexPanel({ value }: { value: number; }) {
   const [open, setOpen] = useState(false);
+  const [series, setSeries] = useState<ChartSeries[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const close = useCallback(() => setOpen(false), []);
 
   useEffect(() => {
     if (!open) return;
+    const controller = new AbortController();
+    setFailed(false);
+    setSeries(null);
+    fetch("/api/portfolio", { signal: controller.signal, cache: "no-store" })
+      .then(response => {
+        if (!response.ok) throw new Error("NPI unavailable");
+        return response.json();
+      })
+      .then(values => {
+        if (!controller.signal.aborted) setSeries([{ label: "NPI", values }]);
+      })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     const previousOverflow = document.body.style.overflow;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
@@ -16,6 +30,7 @@ export function PortfolioIndexPanel({ value, series }: { value: number; series: 
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", closeOnEscape, true);
     return () => {
+      controller.abort();
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", closeOnEscape, true);
     };
@@ -62,7 +77,9 @@ export function PortfolioIndexPanel({ value, series }: { value: number; series: 
                 ×
               </button>
             </div>
-            <LineChart series={series} mode="index" />
+            {series ? <LineChart series={series} mode="index" /> : (
+              <p role="status">{failed ? "추이를 불러오지 못했습니다. 다시 열어 주세요." : "추이 불러오는 중..."}</p>
+            )}
           </section>
         </div>
       ) : null}

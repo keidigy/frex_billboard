@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { redirect } from "next/navigation";
 import { loginAction, registerUserAction } from "@/lib/actions";
 import { getCurrentUser } from "@/lib/auth";
@@ -10,8 +11,8 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ registered?: string; loginError?: string; registerError?: string }>;
 }) {
-  if ((await countUsers()).count === 0) redirect("/setup");
   const user = await getCurrentUser();
+  if (!user && (await countUsers()).count === 0) redirect("/setup");
   if (user) redirect(user.password_reset_required ? "/settings/password" : "/");
   const params = await searchParams;
 
@@ -31,7 +32,7 @@ export default async function LoginPage({
             비밀번호
             <input name="password" type="password" required autoComplete="current-password" />
           </label>
-          <button type="submit">로그인</button>
+          <SubmitButton>로그인</SubmitButton>
         </form>
       </section>
 
@@ -61,7 +62,7 @@ export default async function LoginPage({
             비밀번호 확인
             <input name="passwordConfirm" type="password" minLength={8} required autoComplete="new-password" />
           </label>
-          <button type="submit">가입 신청</button>
+          <SubmitButton>가입 신청</SubmitButton>
         </form>
       </section>
     </main>

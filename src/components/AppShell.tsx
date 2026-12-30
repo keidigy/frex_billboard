@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import type { User } from "@/lib/types";
 import { logoutAction } from "@/lib/actions";
@@ -24,9 +25,9 @@ export function AppShell({ user, children }: { user: User; children: React.React
             </Link>
           ) : null}
           <form action={logoutAction}>
-            <button className="ghost-button" type="submit">
+            <SubmitButton className="ghost-button">
               로그아웃
-            </button>
+            </SubmitButton>
           </form>
         </div>
       </header>

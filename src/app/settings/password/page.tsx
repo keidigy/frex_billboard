@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { redirect } from "next/navigation";
 import { completePasswordResetAction, logoutAction } from "@/lib/actions";
 import { getCurrentUser } from "@/lib/auth";
@@ -10,8 +11,8 @@ export default async function PasswordResetPage({
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
-  if ((await countUsers()).count === 0) redirect("/setup");
   const user = await getCurrentUser();
+  if (!user && (await countUsers()).count === 0) redirect("/setup");
   if (!user) redirect("/login");
   if (!user.password_reset_required) redirect("/settings");
   const params = await searchParams;
@@ -32,12 +33,12 @@ export default async function PasswordResetPage({
             새 비밀번호 확인
             <input name="newPasswordConfirm" type="password" minLength={8} required autoComplete="new-password" />
           </label>
-          <button type="submit">새 비밀번호 저장</button>
+          <SubmitButton>새 비밀번호 저장</SubmitButton>
         </form>
         <form action={logoutAction} className="form-stack">
-          <button className="secondary-button" type="submit">
+          <SubmitButton className="secondary-button">
             로그아웃
-          </button>
+          </SubmitButton>
         </form>
       </section>
     </main>

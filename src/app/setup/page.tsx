@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { redirect } from "next/navigation";
 import { createFirstAdminAction } from "@/lib/actions";
 import { countUsers } from "@/lib/db";
@@ -30,7 +31,7 @@ export default async function SetupPage() {
             비밀번호 확인
             <input name="passwordConfirm" type="password" minLength={8} required autoComplete="new-password" />
           </label>
-          <button type="submit">admin 생성</button>
+          <SubmitButton>admin 생성</SubmitButton>
         </form>
       </section>
     </main>

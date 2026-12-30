@@ -117,7 +117,7 @@ async function existingSnapshotDates(entryId: string, leagueStartsAt: string) {
 
 export async function captureDailyPriceSnapshots(now = new Date()): Promise<DailyPriceCaptureResult> {
   const nowString = now.toISOString();
-  await finalizeEndedLeagues();
+  await finalizeEndedLeagues(now);
   const failures: CaptureFailure[] = [];
   const startPrices = await finalizeStartingPrices(now, failures);
   const rows = await activeEntriesForDailyCapture(nowString);

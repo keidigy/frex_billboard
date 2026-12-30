@@ -53,6 +53,7 @@ type InvestingQuote = {
 async function investingSearchRaw(query: string) {
   const url = `https://www.investing.com/search/service/search?search_text=${encodeURIComponent(query)}`;
   const res = await fetch(url, {
+    signal: AbortSignal.timeout(3000),
     headers: {
       Accept: "application/json",
       "User-Agent": "Mozilla/5.0 FrexBillboard/0.1",
@@ -70,6 +71,7 @@ async function naverSearchRaw(query: string) {
     query
   )}&target=stock&size=20&page=1`;
   const res = await fetch(url, {
+    signal: AbortSignal.timeout(3000),
     headers: {
       Accept: "application/json",
       "User-Agent": "Mozilla/5.0 FrexBillboard/0.1",
@@ -87,6 +89,7 @@ async function yahooAutocompleteRaw(query: string) {
     query
   )}&region=US&lang=en`;
   const res = await fetch(url, {
+    signal: AbortSignal.timeout(3000),
     headers: {
       "User-Agent": "Mozilla/5.0 FrexBillboard/0.1",
     },
@@ -119,6 +122,7 @@ export const yahooProvider: PriceProvider = {
       query
     )}&quotesCount=12&newsCount=0`;
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(3000),
       headers: {
         "User-Agent": "Mozilla/5.0 FrexBillboard/0.1",
       },
@@ -170,6 +174,7 @@ export const yahooProvider: PriceProvider = {
       normalized
     )}?period1=${unixSeconds(from)}&period2=${unixSeconds(to)}&interval=1d&events=history`;
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(3000),
       headers: {
         "User-Agent": "Mozilla/5.0 FrexBillboard/0.1",
       },
@@ -238,6 +243,7 @@ export const naverProvider: PriceProvider = {
     const endTime = to.toISOString().slice(0, 10).replaceAll("-", "");
     const url = `https://api.finance.naver.com/siseJson.naver?symbol=${numericSymbol}&requestType=1&startTime=${startTime}&endTime=${endTime}&timeframe=day`;
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(3000),
       headers: {
         "User-Agent": "Mozilla/5.0 FrexBillboard/0.1",
         Referer: "https://finance.naver.com/",
@@ -298,6 +304,7 @@ export const investingProvider: PriceProvider = {
       from
     )}&end-date=${yyyyMmDd(to)}&time-frame=Daily&add-missing-rows=false`;
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(3000),
       headers: {
         Accept: "application/json",
         "User-Agent": "Mozilla/5.0 FrexBillboard/0.1",

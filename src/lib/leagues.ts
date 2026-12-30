@@ -1,14 +1,16 @@
+import { cache } from "react";
+import { kstDateKey } from "@/lib/daily-price-policy";
 import { dbAll, dbBatch, dbGet, dbRun, nowIso } from "@/lib/db";
 import { entryBasisPrice } from "@/lib/entry-basis";
 import { buildFinalizationPatch, pickFinalClose } from "@/lib/finalization";
 import { isRegistrationOpenAt } from "@/lib/league-registration";
-import { historicalCloses, insertPriceSnapshot } from "@/lib/markets";
+import { historicalCloses } from "@/lib/markets";
 import { calculateRebalancedPortfolioIndex, calculateRebalancedPortfolioIndexSeries } from "@/lib/portfolio";
 import type { League, LeagueEntry, LeagueEntryWithUser, LeagueType, RankedEntry } from "@/lib/types";
 
 import { scheduledLeagues } from "@/lib/league-schedule";
 
-export async function ensureDefaultLeagues() {
+export const ensureDefaultLeagues = cache(async () => {
   const now = await getDebugNow();
   const existing = await dbAll<{ id: string }>("SELECT id FROM leagues");
   const ids = new Set(existing.map((row) => row.id));
@@ -26,12 +28,12 @@ export async function ensureDefaultLeagues() {
       args: { ...league, created_at: createdAt },
     }))
   );
-}
+});
 
-export async function getDebugNow() {
+export const getDebugNow = cache(async () => {
   const row = await dbGet<{ value: string }>("SELECT value FROM debug_state WHERE key = 'now'");
   return row?.value ? new Date(row.value) : new Date();
-}
+});
 
 export async function getVisibleLeagues() {
   await ensureDefaultLeagues();
@@ -109,9 +111,9 @@ async function getStoredFinalPrice(entryId: string, endsAt: string) {
   );
 }
 
-export async function finalizeEndedLeagues() {
+export async function finalizeEndedLeagues(at?: Date) {
   await ensureDefaultLeagues();
-  const now = (await getDebugNow()).toISOString();
+  const now = (at ?? await getDebugNow()).toISOString();
   const rows = await dbAll<LeagueEntry & { league_ends_at: string }>(
     `SELECT league_entries.*, leagues.ends_at AS league_ends_at
      FROM league_entries
@@ -126,7 +128,7 @@ export async function finalizeEndedLeagues() {
 
   for (const row of rows) {
     let finalPrice = null;
-    const fixedPrice = row.ranking_price ?? (row.early_confirmed ? row.early_confirm_price : null);
+    const fixedPrice = row.early_confirmed ? row.ranking_price ?? row.early_confirm_price : row.end_price;
 
     if (fixedPrice == null) {
       if (row.provider === "debug-seed") {
@@ -154,8 +156,8 @@ export async function finalizeEndedLeagues() {
     const patch = buildFinalizationPatch(row, row.league_ends_at, finalPrice);
     if (!patch) continue;
 
-    await dbRun(
-      `UPDATE league_entries
+    const statements = [{
+      sql: `UPDATE league_entries
        SET end_price = COALESCE(end_price, ?),
            ranking_price = ?,
            current_price = ?,
@@ -164,8 +166,8 @@ export async function finalizeEndedLeagues() {
            ended_at = ?,
            manual_price_required = ?,
            updated_at = ?
-       WHERE id = ?`,
-      [
+       WHERE id = ? AND (ended_at IS NULL OR ranking_price IS NULL) AND updated_at = ?`,
+      args: [
         patch.endPrice,
         patch.rankingPrice,
         patch.currentPrice,
@@ -175,12 +177,21 @@ export async function finalizeEndedLeagues() {
         patch.manualPriceRequired,
         nowIso(),
         row.id,
-      ]
-    );
+        row.updated_at,
+      ],
+    }];
 
     if (patch.snapshot) {
-      await insertPriceSnapshot(row.id, patch.snapshot.price, patch.snapshot.provider, patch.snapshot.at);
+      statements.push({
+        sql: `INSERT INTO price_snapshots(id, league_entry_id, captured_at, price, provider)
+              SELECT ?, ?, ?, ?, ? WHERE changes() = 1 AND NOT EXISTS (
+                SELECT 1 FROM price_snapshots WHERE league_entry_id = ? AND captured_at = ? AND price = ?
+              )`,
+        args: [crypto.randomUUID(), row.id, patch.snapshot.at, patch.snapshot.price, patch.snapshot.provider,
+          row.id, patch.snapshot.at, patch.snapshot.price],
+      });
     }
+    await dbBatch(statements);
   }
 }
 
@@ -194,15 +205,19 @@ export async function canEarlyConfirm(league: League) {
   return league.early_confirm_opens_at <= now && now < league.ends_at;
 }
 
-export async function getEntriesForLeague(leagueId: string) {
-  return dbAll<LeagueEntryWithUser>(
+export async function getEntriesByLeague(leagues: League[]) {
+  const groups = new Map<string, LeagueEntryWithUser[]>(leagues.map(l => [l.id, []]));
+  if (!leagues.length) return groups;
+  const entries = await dbAll<LeagueEntryWithUser>(
     `SELECT league_entries.*, users.real_name, users.approval_status
      FROM league_entries
      JOIN users ON users.id = league_entries.user_id
-     WHERE league_entries.league_id = ?
+     WHERE league_entries.league_id IN (${leagues.map(() => "?").join(",")})
      ORDER BY users.real_name ASC`,
-    [leagueId]
+    leagues.map(l => l.id)
   );
+  for (const entry of entries) groups.get(entry.league_id)!.push(entry);
+  return groups;
 }
 
 export async function getApprovedActiveMembers() {
@@ -236,17 +251,21 @@ export function rankEntries(entries: LeagueEntryWithUser[]) {
   }) as RankedEntry[];
 }
 
-export async function getRankedEntriesForLeague(leagueId: string) {
-  return rankEntries(await getEntriesForLeague(leagueId));
+export async function getLeagueViews(leagues: League[]) {
+  const [members, groups, date] = await Promise.all([getApprovedActiveMembers(), getEntriesByLeague(leagues), getDebugNow()]);
+  return leagues.map(league => {
+    const entries = groups.get(league.id)!;
+    const ranked = rankEntries(entries);
+    return { league, ranked, rows: dashboardRows(league, entries, ranked, members, date.toISOString()) };
+  });
 }
 
-export async function getDashboardRowsForLeague(league: League) {
-  const members = await getApprovedActiveMembers();
-  const entries = await getEntriesForLeague(league.id);
-  const ranked = rankEntries(entries);
+function dashboardRows(
+  league: League, entries: LeagueEntryWithUser[], ranked: RankedEntry[],
+  members: Awaited<ReturnType<typeof getApprovedActiveMembers>>, now: string
+) {
   const rankedUserIds = new Set(ranked.map((entry) => entry.user_id));
   const entryByUserId = new Map(entries.map((entry) => [entry.user_id, entry]));
-  const now = (await getDebugNow()).toISOString();
 
   const pendingRows = entries
     .filter((entry) => entry.disqualified === 0 && entry.start_price_finalized_at == null)
@@ -279,14 +298,19 @@ export async function getDashboardRowsForLeague(league: League) {
   ];
 }
 
-export async function getPriceSeries(entryId: string) {
-  return dbAll<{ date: string; close: number }>(
-    `SELECT captured_at AS date, price AS close
-     FROM price_snapshots
-     WHERE league_entry_id = ?
-     ORDER BY captured_at ASC`,
-    [entryId]
+export async function getPriceSeriesByEntry(ids: string[]) {
+  const groups = new Map<string, { date: string; close: number }[]>();
+  if (!ids.length) return groups;
+  const points = await dbAll<{ league_entry_id: string; date: string; close: number }>(
+    `SELECT league_entry_id, captured_at AS date, price AS close FROM price_snapshots
+     WHERE league_entry_id IN (${ids.map(() => "?").join(",")}) ORDER BY league_entry_id, captured_at`, ids
   );
+  for (const { league_entry_id, date, close } of points) {
+    const series = groups.get(league_entry_id) ?? [];
+    series.push({ date, close });
+    groups.set(league_entry_id, series);
+  }
+  return groups;
 }
 
 export async function getPortfolioIndex(leagueIds: string[]) {
@@ -312,43 +336,60 @@ export async function getPortfolioIndex(leagueIds: string[]) {
   return 1000 * avgReturn;
 }
 
-async function getLeagueReturnFactor(leagueId: string) {
-  const rows = await dbAll<{ start_price: number; basis: number }>(
-    `SELECT start_price,
-       CASE
-         WHEN ended_at IS NOT NULL OR end_price IS NOT NULL
-           THEN COALESCE(ranking_price, end_price, current_price, start_price)
-         WHEN early_confirmed = 1
-           THEN COALESCE(ranking_price, early_confirm_price, current_price, start_price)
-         ELSE COALESCE(current_price, start_price)
-       END AS basis
-     FROM league_entries
-     WHERE league_id = ?
-       AND disqualified = 0
-       AND start_price_finalized_at IS NOT NULL`,
-    [leagueId]
+async function loadPortfolio(now: string) {
+  const rows = await dbAll<{ league_type: string; starts_at: string; factor: number }>(
+    `SELECT l.league_type, l.starts_at, COALESCE(AVG(
+       CASE WHEN e.ended_at IS NOT NULL OR e.end_price IS NOT NULL
+           THEN COALESCE(e.ranking_price, e.end_price, e.current_price, e.start_price)
+         WHEN e.early_confirmed = 1
+           THEN COALESCE(e.ranking_price, e.early_confirm_price, e.current_price, e.start_price)
+         ELSE COALESCE(e.current_price, e.start_price)
+       END / e.start_price), 1) AS factor
+     FROM leagues l LEFT JOIN league_entries e ON e.league_id = l.id
+       AND e.disqualified = 0 AND e.start_price_finalized_at IS NOT NULL
+     WHERE l.starts_at <= ? GROUP BY l.id ORDER BY l.starts_at`, [now]
   );
+  return calculateRebalancedPortfolioIndex(rows.map(row => ({
+    leagueType: row.league_type, startsAt: row.starts_at, factor: row.factor,
+  })));
+}
 
-  if (rows.length === 0) return 1;
-  return rows.reduce((sum, row) => sum + row.basis / row.start_price, 0) / rows.length;
+// Only shared league values are cached. Check the DB revision on every request.
+let portfolioCache: { key: string; value: Promise<number>; series?: Promise<{date: string; value: number}[]> } | undefined;
+
+async function portfolioState() {
+  await ensureDefaultLeagues();
+  const now = (await getDebugNow()).toISOString();
+  const revision = await dbGet<{revision: number; started: number}>(
+    "SELECT revision, (SELECT COUNT(*) FROM leagues WHERE starts_at <= ?) AS started FROM portfolio_revision WHERE id = 1", [now]
+  );
+  const key = JSON.stringify([revision?.revision, revision?.started, kstDateKey(now)]);
+  if (portfolioCache?.key !== key) {
+    const value = loadPortfolio(now);
+    portfolioCache = { key, value };
+    value.catch(() => {
+      if (portfolioCache?.value === value) portfolioCache = undefined;
+    });
+  }
+  return portfolioCache;
 }
 
 export async function getRebalancedPortfolioIndex() {
-  const leagues = (await getStartedLeagues()).slice().sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-  const segments = await Promise.all(
-    leagues.map(async (league) => ({
-      leagueType: league.league_type,
-      startsAt: league.starts_at,
-      factor: await getLeagueReturnFactor(league.id),
-    }))
-  );
-
-  return calculateRebalancedPortfolioIndex(segments, 1000);
+  return (await portfolioState()).value;
 }
 
-export async function getRebalancedPortfolioIndexSeries(currentValue?: number) {
-  const leagues = (await getStartedLeagues()).slice().sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-  if (leagues.length === 0) return [{ date: (await getDebugNow()).toISOString(), value: currentValue ?? 1000 }];
+export async function getRebalancedPortfolioIndexSeries() {
+  const state = await portfolioState();
+  state.series ??= state.value.then(loadPortfolioSeries).catch(error => {
+    state.series = undefined;
+    throw error;
+  });
+  return state.series;
+}
+
+async function loadPortfolioSeries(currentValue: number) {
+  const leagues = await getStartedLeagues();
+  if (!leagues.length) return [{ date: (await getDebugNow()).toISOString(), value: currentValue }];
 
   const placeholders = leagues.map(() => "?").join(",");
   const entries = await dbAll<{ id: string; league_id: string; start_price: number }>(
@@ -393,7 +434,7 @@ export async function getRebalancedPortfolioIndexSeries(currentValue?: number) {
     month: "2-digit",
     day: "2-digit",
   }).format(now);
-  const value = currentValue ?? (await getRebalancedPortfolioIndex());
+  const value = currentValue;
   const last = points.at(-1);
   if (last?.date === today) last.value = value;
   else points.push({ date: today, value });

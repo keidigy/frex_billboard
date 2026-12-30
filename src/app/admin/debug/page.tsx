@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { deleteDebugDataAction, seedDebugDataAction, setDebugNowAction, setProviderFailureAction } from "@/lib/actions";
@@ -9,8 +10,8 @@ import { getDebugNow } from "@/lib/leagues";
 export const dynamic = "force-dynamic";
 
 export default async function DebugPage() {
-  if ((await countUsers()).count === 0) redirect("/setup");
   const user = await getCurrentUser();
+  if (!user && (await countUsers()).count === 0) redirect("/setup");
   if (!user) redirect("/login");
   redirectIfPasswordResetRequired(user);
   if (user.role !== "admin") redirect("/");
@@ -39,7 +40,7 @@ export default async function DebugPage() {
               시뮬레이션 시각
               <input name="now" type="datetime-local" defaultValue="2026-06-30T20:00" required />
             </label>
-            <button type="submit">적용</button>
+            <SubmitButton>적용</SubmitButton>
           </form>
           <div className="preset-grid">
             {[
@@ -53,9 +54,9 @@ export default async function DebugPage() {
             ].map(([date, label]) => (
               <form action={setDebugNowAction} key={date}>
                 <input type="hidden" name="now" value={date} />
-                <button className="small-button" type="submit">
+                <SubmitButton className="small-button">
                   {label}
-                </button>
+                </SubmitButton>
               </form>
             ))}
           </div>
@@ -70,9 +71,9 @@ export default async function DebugPage() {
                 <input name="enabled" type="checkbox" defaultChecked={flags[`fail.${provider}`] === "1"} />
                 {provider} 실패 처리
               </label>
-              <button className="small-button" type="submit">
+              <SubmitButton className="small-button">
                 저장
-              </button>
+              </SubmitButton>
             </form>
           ))}
         </article>
@@ -81,13 +82,13 @@ export default async function DebugPage() {
           <h2>Seed Data</h2>
           <p className="subtle">approved 멤버 4명, S/M/L 종목, 7일치 일별 종가 스냅샷, 감사 로그를 생성합니다. 데모 계정 비밀번호는 모두 password123입니다.</p>
           <form action={seedDebugDataAction}>
-            <button type="submit">debug seed 생성/갱신</button>
+            <SubmitButton>debug seed 생성/갱신</SubmitButton>
           </form>
           <form action={deleteDebugDataAction} className="debug-delete-form">
             <p className="subtle">member1~member4와 연결된 종목/가격 스냅샷/session만 삭제합니다. 시각/provider 실패 설정은 유지됩니다.</p>
-            <button className="small-button danger" type="submit">
+            <SubmitButton className="small-button danger">
               debug seed 삭제
-            </button>
+            </SubmitButton>
           </form>
         </article>
 

@@ -119,6 +119,18 @@ const schemaStatements = [
     provider TEXT NOT NULL,
     FOREIGN KEY (league_entry_id) REFERENCES league_entries(id)
   )`,
+  "CREATE INDEX IF NOT EXISTS snapshot_entry_time ON price_snapshots(league_entry_id, captured_at)",
+  "CREATE INDEX IF NOT EXISTS league_start ON leagues(starts_at)",
+  "CREATE INDEX IF NOT EXISTS league_end ON leagues(ends_at)",
+  "CREATE TABLE IF NOT EXISTS portfolio_revision (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL)",
+  "INSERT OR IGNORE INTO portfolio_revision VALUES (1, 0)",
+  // Track direct DB edits as well as writes from cron and server actions.
+  ...["price_snapshots", "league_entries", "leagues"].flatMap((table) =>
+    ["INSERT", "UPDATE", "DELETE"].map((event) =>
+      `CREATE TRIGGER IF NOT EXISTS npi_${table}_${event} AFTER ${event} ON ${table}
+       BEGIN UPDATE portfolio_revision SET revision = revision + 1 WHERE id = 1; END`
+    )
+  ),
   `CREATE TABLE IF NOT EXISTS audit_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     actor_id TEXT NOT NULL,
@@ -130,6 +142,7 @@ const schemaStatements = [
     reason TEXT NOT NULL,
     created_at TEXT NOT NULL
   )`,
+  "CREATE INDEX IF NOT EXISTS audit_created ON audit_logs(created_at)",
   `CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,

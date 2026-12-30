@@ -16,7 +16,7 @@ import {
 } from "@/lib/auth";
 import { countUsers, dbGet, dbRun, nowIso } from "@/lib/db";
 import { byteLength } from "@/lib/format";
-import { canEarlyConfirm, canRegister, ensureDefaultLeagues, getDebugNow, getLeague } from "@/lib/leagues";
+import { canEarlyConfirm, canRegister, ensureDefaultLeagues, finalizeEndedLeagues, getDebugNow, getLeague } from "@/lib/leagues";
 import { currencyFromSearch, insertPriceSnapshot, latestClose } from "@/lib/markets";
 import { canonicalMarketSymbol } from "@/lib/market/symbol";
 import { deleteDebugData, seedDebugData } from "@/lib/seed";
@@ -341,7 +341,8 @@ export async function registerLeagueEntryAction(
     }
     if (!stockName || !symbol) throw new Error("종목을 선택해야 합니다.");
 
-    const taken = await dbGet<{ user_id: string }>(
+    const [taken, existing] = await Promise.all([
+      dbGet<{ user_id: string }>(
       `SELECT user_id
        FROM league_entries
        WHERE league_id = ?
@@ -352,8 +353,10 @@ export async function registerLeagueEntryAction(
                ELSE UPPER(symbol)
              END = ?
        LIMIT 1`,
-      [leagueId, user.id, market, symbol]
-    );
+        [leagueId, user.id, market, symbol]
+      ),
+      dbGet<LeagueEntry>("SELECT * FROM league_entries WHERE league_id = ? AND user_id = ?", [leagueId, user.id]),
+    ]);
     if (taken) throw new Error(`${league.name}에는 ${symbol} 종목이 이미 다른 참가자에게 등록되어 있습니다. 다른 종목을 선택해 주세요.`);
 
     let startPrice = Number(formData.get("startPrice") || 0);
@@ -371,7 +374,6 @@ export async function registerLeagueEntryAction(
     }
 
     const now = nowIso();
-    const existing = await dbGet<LeagueEntry>("SELECT * FROM league_entries WHERE league_id = ? AND user_id = ?", [leagueId, user.id]);
     const entryId = existing?.id ?? crypto.randomUUID();
 
     if (existing) {
@@ -522,6 +524,7 @@ export async function setDebugNowAction(formData: FormData) {
      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
     [iso, nowIso()]
   );
+  await finalizeEndedLeagues(new Date(iso));
   revalidatePath("/");
   revalidatePath("/admin/debug");
   revalidatePath("/settings");

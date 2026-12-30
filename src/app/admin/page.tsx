@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminPasswordResetForm } from "@/components/AdminPasswordResetForm";
@@ -6,29 +7,29 @@ import { approveUserAction, createInviteCodeAction, deactivateUserAction, manual
 import { getCurrentUser, redirectIfPasswordResetRequired } from "@/lib/auth";
 import { countUsers, dbAll } from "@/lib/db";
 import { formatDateTime, formatMoney } from "@/lib/format";
-import { finalizeEndedLeagues } from "@/lib/leagues";
 import type { InviteCode, LeagueEntryWithUser, User } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
-  if ((await countUsers()).count === 0) redirect("/setup");
   const user = await getCurrentUser();
+  if (!user && (await countUsers()).count === 0) redirect("/setup");
   if (!user) redirect("/login");
   redirectIfPasswordResetRequired(user);
   if (user.role !== "admin") redirect("/");
-  await finalizeEndedLeagues();
 
-  const users = await dbAll<User>("SELECT * FROM users ORDER BY created_at DESC");
-  const invites = await dbAll<InviteCode>("SELECT * FROM invite_codes ORDER BY issued_at DESC LIMIT 20");
-  const entries = await dbAll<LeagueEntryWithUser>(
+  const [users, invites, entries, audits] = await Promise.all([
+    dbAll<User>("SELECT * FROM users ORDER BY created_at DESC"),
+    dbAll<InviteCode>("SELECT * FROM invite_codes ORDER BY issued_at DESC LIMIT 20"),
+    dbAll<LeagueEntryWithUser>(
     `SELECT league_entries.*, users.real_name, users.approval_status
      FROM league_entries
      JOIN users ON users.id = league_entries.user_id
-     ORDER BY manual_price_required DESC, updated_at DESC
+     ORDER BY manual_price_required DESC, league_entries.updated_at DESC
      LIMIT 30`
-  );
-  const audits = await dbAll<Record<string, string>>("SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 40");
+  ),
+    dbAll<Record<string, string>>("SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 40"),
+  ]);
 
   return (
     <AppShell user={user}>
@@ -48,7 +49,7 @@ export default async function AdminPage() {
           <h2>초대 코드 발급</h2>
           <form action={createInviteCodeAction} className="inline-form">
             <input name="days" type="number" min="1" defaultValue={14} aria-label="만료 일수" />
-            <button type="submit">발급</button>
+            <SubmitButton>발급</SubmitButton>
           </form>
           <div className="compact-list">
             {invites.map((invite) => (
@@ -93,24 +94,24 @@ export default async function AdminPage() {
                         <>
                           <form action={approveUserAction}>
                             <input type="hidden" name="userId" value={target.id} />
-                            <button className="small-button" type="submit">
+                            <SubmitButton className="small-button">
                               approve
-                            </button>
+                            </SubmitButton>
                           </form>
                           <form action={rejectUserAction}>
                             <input type="hidden" name="userId" value={target.id} />
-                            <button className="small-button danger" type="submit">
+                            <SubmitButton className="small-button danger">
                               reject
-                            </button>
+                            </SubmitButton>
                           </form>
                         </>
                       ) : null}
                       {target.active_status === "active" && target.id !== user.id ? (
                         <form action={deactivateUserAction}>
                           <input type="hidden" name="userId" value={target.id} />
-                          <button className="small-button danger" type="submit">
+                          <SubmitButton className="small-button danger">
                             deactivate
-                          </button>
+                          </SubmitButton>
                         </form>
                       ) : null}
                     </td>
@@ -139,7 +140,7 @@ export default async function AdminPage() {
                 </div>
                 <input name="price" type="number" min="0" step="0.01" placeholder="보정가" required />
                 <input name="reason" placeholder="변경 사유" required />
-                <button type="submit">저장</button>
+                <SubmitButton>저장</SubmitButton>
               </form>
             ))}
           </div>

@@ -55,7 +55,7 @@ export function SettingsClient({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") {
+              if (event.key === "Enter" && !isPending) {
                 event.preventDefault();
                 startTransition(search);
               }
@@ -63,7 +63,7 @@ export function SettingsClient({
             placeholder="종목명 또는 티커"
           />
           <button type="button" onClick={() => startTransition(search)} disabled={isPending}>
-            검색
+            {isPending ? "검색 중..." : "검색"}
           </button>
         </div>
         {error ? (
@@ -71,9 +71,9 @@ export function SettingsClient({
             {error}
           </p>
         ) : null}
-        {searched && !error && results.length === 0 ? <p className="empty">검색 결과가 없습니다.</p> : null}
+        {searched && !isPending && !error && results.length === 0 ? <p className="empty">검색 결과가 없습니다.</p> : null}
         <div className="result-list">
-          {results.map((item) => (
+          {!isPending && results.map((item) => (
             <button key={`${item.source}-${item.symbol}`} type="button" className={selected?.symbol === item.symbol ? "result selected" : "result"} onClick={() => setSelected(item)}>
               <strong>{item.displaySymbol}</strong>
               <span>{item.name}</span>

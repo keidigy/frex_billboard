@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { SettingsClient } from "@/components/SettingsClient";
@@ -43,8 +44,8 @@ export default async function SettingsPage({
 }: {
   searchParams: Promise<SettingsSearchParams>;
 }) {
-  if ((await countUsers()).count === 0) redirect("/setup");
   const user = await getCurrentUser();
+  if (!user && (await countUsers()).count === 0) redirect("/setup");
   if (!user) redirect("/login");
   redirectIfPasswordResetRequired(user);
   const params = await searchParams;
@@ -76,7 +77,7 @@ export default async function SettingsPage({
               새 비밀번호 확인
               <input name="newPasswordConfirm" type="password" minLength={8} required />
             </label>
-            <button type="submit">변경</button>
+            <SubmitButton>변경</SubmitButton>
           </form>
         </article>
         <article className="card">

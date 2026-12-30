@@ -3,17 +3,15 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { getCurrentUser, redirectIfPasswordResetRequired } from "@/lib/auth";
 import { countUsers } from "@/lib/db";
-import { finalizeEndedLeagues } from "@/lib/leagues";
 import { getHistoricalRankings, type HistoricalRankingMode } from "@/lib/rankings";
 
 export const dynamic = "force-dynamic";
 
 export default async function RankingsPage({ searchParams }: { searchParams: Promise<{ mode?: HistoricalRankingMode }> }) {
-  if ((await countUsers()).count === 0) redirect("/setup");
   const user = await getCurrentUser();
+  if (!user && (await countUsers()).count === 0) redirect("/setup");
   if (!user) redirect("/login");
   redirectIfPasswordResetRequired(user);
-  await finalizeEndedLeagues();
   const params = await searchParams;
   const mode = params.mode === "score" ? "score" : "medal";
   const rows = await getHistoricalRankings(mode);

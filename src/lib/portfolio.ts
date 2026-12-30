@@ -18,13 +18,15 @@ export type PortfolioIndexPoint = {
   value: number;
 };
 
-function dateKey(iso: string) {
-  return new Intl.DateTimeFormat("en-CA", {
+const kst = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Seoul",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date(iso));
+  });
+
+function dateKey(iso: string) {
+  return kst.format(new Date(iso));
 }
 
 export function calculateRebalancedPortfolioIndex(segments: PortfolioReturnSegment[], baseValue = 1000) {

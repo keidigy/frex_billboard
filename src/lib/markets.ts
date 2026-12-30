@@ -1,10 +1,10 @@
-import { dbGet, dbRun, nowIso } from "@/lib/db";
+import { dbAll, dbRun, nowIso } from "@/lib/db";
 import { providers } from "@/lib/market/providers";
 import type { Currency, PricePoint, SymbolSearchResult } from "@/lib/types";
 
-async function debugFailureEnabled(provider: string) {
-  const row = await dbGet<{ value: string }>("SELECT value FROM debug_state WHERE key = ?", [`fail.${provider}`]);
-  return row?.value === "1";
+async function availableProviders() {
+  const disabled = await dbAll<{key: string}>("SELECT key FROM debug_state WHERE key LIKE 'fail.%' AND value = '1'");
+  return providers.filter(provider => !disabled.some(row => row.key === "fail." + provider.name));
 }
 
 function dedupe(results: SymbolSearchResult[]) {
@@ -20,25 +20,14 @@ export async function searchSymbols(query: string) {
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
 
-  const results: SymbolSearchResult[] = [];
-  for (const provider of providers) {
-    if (await debugFailureEnabled(provider.name)) continue;
-    try {
-      results.push(...(await provider.searchSymbols(trimmed)));
-    } catch {
-      // Fallback provider handles provider-specific outages.
-    }
-  }
-  return dedupe(results).slice(0, 12);
+  const active = await availableProviders();
+  const results = await Promise.allSettled(active.map(provider => provider.searchSymbols(trimmed)));
+  return dedupe(results.flatMap(result => result.status === "fulfilled" ? result.value : [])).slice(0, 12);
 }
 
 export async function latestClose(symbol: string) {
   const errors: string[] = [];
-  for (const provider of providers) {
-    if (await debugFailureEnabled(provider.name)) {
-      errors.push(`${provider.name}: debug failure`);
-      continue;
-    }
+  for (const provider of await availableProviders()) {
     try {
       const latest = await provider.getLatestClose(symbol);
       return { ...latest, provider: provider.name };
@@ -51,11 +40,7 @@ export async function latestClose(symbol: string) {
 
 export async function historicalCloses(symbol: string, from: Date, to: Date) {
   const errors: string[] = [];
-  for (const provider of providers) {
-    if (await debugFailureEnabled(provider.name)) {
-      errors.push(`${provider.name}: debug failure`);
-      continue;
-    }
+  for (const provider of await availableProviders()) {
     try {
       const points = await provider.getHistoricalCloses(symbol, from, to);
       if (points.length > 0) return { points, provider: provider.name };

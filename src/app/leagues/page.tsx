@@ -3,23 +3,17 @@ import { AppShell } from "@/components/AppShell";
 import { getCurrentUser, redirectIfPasswordResetRequired } from "@/lib/auth";
 import { countUsers } from "@/lib/db";
 import { formatMoney, formatPct, leagueTypeLabel } from "@/lib/format";
-import { finalizeEndedLeagues, getDashboardRowsForLeague, getStartedLeagues } from "@/lib/leagues";
+import { getLeagueViews, getStartedLeagues } from "@/lib/leagues";
 
 export const dynamic = "force-dynamic";
 
 export default async function LeaguesPage() {
-  if ((await countUsers()).count === 0) redirect("/setup");
   const user = await getCurrentUser();
+  if (!user && (await countUsers()).count === 0) redirect("/setup");
   if (!user) redirect("/login");
   redirectIfPasswordResetRequired(user);
-  await finalizeEndedLeagues();
   const leagues = await getStartedLeagues();
-  const leagueViews = await Promise.all(
-    leagues.map(async (league) => ({
-      league,
-      rows: await getDashboardRowsForLeague(league),
-    }))
-  );
+  const leagueViews = await getLeagueViews(leagues);
 
   return (
     <AppShell user={user}>
