@@ -1,5 +1,5 @@
 import { SubmitButton } from "@/components/SubmitButton";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationLink";
 import type { User } from "@/lib/types";
 import { logoutAction } from "@/lib/actions";
 

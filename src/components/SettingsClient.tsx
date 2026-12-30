@@ -3,6 +3,7 @@
 import { useActionState, useMemo, useState, useTransition } from "react";
 import { registerLeagueEntryAction, type RegisterLeagueEntryState } from "@/lib/actions";
 import type { League, SymbolSearchResult } from "@/lib/types";
+import { LoadingOverlay } from "./LoadingOverlay";
 
 const initialRegisterState: RegisterLeagueEntryState = { ok: false };
 
@@ -47,6 +48,7 @@ export function SettingsClient({
 
   return (
     <section className="two-column">
+      {(isPending || registerPending) && <LoadingOverlay />}
       <article className="card">
         <h2>리그별 종목 등록</h2>
         <p className="subtle">등록 가능 기간에는 같은 리그에서 본인 종목을 제한 없이 수정할 수 있습니다.</p>

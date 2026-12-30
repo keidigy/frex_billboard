@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { LineChart, type ChartSeries } from "@/components/LineChart";
+import { LoadingOverlay } from "./LoadingOverlay";
 
 export function PortfolioIndexPanel({ value }: { value: number; }) {
   const [open, setOpen] = useState(false);
@@ -78,7 +79,7 @@ export function PortfolioIndexPanel({ value }: { value: number; }) {
               </button>
             </div>
             {series ? <LineChart series={series} mode="index" /> : (
-              <p role="status">{failed ? "추이를 불러오지 못했습니다. 다시 열어 주세요." : "추이 불러오는 중..."}</p>
+              failed ? <p role="alert">추이를 불러오지 못했습니다. 다시 열어 주세요.</p> : <LoadingOverlay inline />
             )}
           </section>
         </div>

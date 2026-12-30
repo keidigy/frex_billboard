@@ -1,5 +1,5 @@
 import { SubmitButton } from "@/components/SubmitButton";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationLink";
 import { redirect } from "next/navigation";
 import { AdminPasswordResetForm } from "@/components/AdminPasswordResetForm";
 import { AppShell } from "@/components/AppShell";

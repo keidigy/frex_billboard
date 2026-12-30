@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { LoadingOverlay } from "@/components/LoadingOverlay";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -9,7 +11,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ko" data-scroll-behavior="smooth">
-      <body>{children}</body>
+      <body>
+        <Suspense fallback={<LoadingOverlay />}>{children}</Suspense>
+      </body>
     </html>
   );
 }
