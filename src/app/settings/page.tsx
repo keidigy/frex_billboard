@@ -4,6 +4,7 @@ import { SettingsClient } from "@/components/SettingsClient";
 import { changePasswordAction, type RegisterLeagueEntryState } from "@/lib/actions";
 import { getCurrentUser, redirectIfPasswordResetRequired } from "@/lib/auth";
 import { countUsers } from "@/lib/db";
+import { formatDateTime } from "@/lib/format";
 import { getRegistrableLeagues } from "@/lib/leagues";
 
 export const dynamic = "force-dynamic";
@@ -85,7 +86,7 @@ export default async function SettingsPage({
               {leagues.map((league) => (
                 <li key={league.id}>
                   <strong>{league.name}</strong>
-                  <span>{league.starts_at}</span>
+                  <span>{formatDateTime(league.starts_at)} (KST)</span>
                 </li>
               ))}
             </ul>

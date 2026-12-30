@@ -6,101 +6,24 @@ import { historicalCloses, insertPriceSnapshot } from "@/lib/markets";
 import { calculateRebalancedPortfolioIndex, calculateRebalancedPortfolioIndexSeries } from "@/lib/portfolio";
 import type { League, LeagueEntry, LeagueEntryWithUser, LeagueType, RankedEntry } from "@/lib/types";
 
-function kstUtcIso(year: number, month: number, day: number, hour = 5) {
-  return new Date(Date.UTC(year, month - 1, day, hour - 9, 0, 0)).toISOString();
-}
-
-function minusDays(iso: string, days: number) {
-  const date = new Date(iso);
-  date.setUTCDate(date.getUTCDate() - days);
-  return date.toISOString();
-}
-
-function addMonthsKst(year: number, month: number, plus: number) {
-  const date = new Date(Date.UTC(year, month - 1 + plus, 1, -4, 0, 0));
-  return date.toISOString();
-}
-
-function leagueInsertArgs(row: League) {
-  return {
-    id: row.id,
-    season_number: row.season_number,
-    league_type: row.league_type,
-    episode: row.episode,
-    name: row.name,
-    starts_at: row.starts_at,
-    ends_at: row.ends_at,
-    registration_opens_at: row.registration_opens_at,
-    early_confirm_opens_at: row.early_confirm_opens_at,
-    created_at: row.created_at,
-  };
-}
+import { scheduledLeagues } from "@/lib/league-schedule";
 
 export async function ensureDefaultLeagues() {
-  const exists = await dbGet<{ count: number | bigint }>("SELECT COUNT(*) AS count FROM leagues");
-  if (Number(exists?.count ?? 0) > 0) return;
-
+  const now = await getDebugNow();
+  const existing = await dbAll<{ id: string }>("SELECT id FROM leagues");
+  const ids = new Set(existing.map((row) => row.id));
   const createdAt = nowIso();
-  const seasonNumber = 3;
-  const seasonStartYear = 2026;
-  const seasonStartMonth = 7;
-  const seasonEnd = kstUtcIso(2027, 1, 1);
-  const rows: League[] = [];
+  const missing = scheduledLeagues(now).filter((league) => !ids.has(league.id));
+  if (!missing.length) return;
 
-  for (let episode = 1; episode <= 6; episode += 1) {
-    const startsAt = addMonthsKst(seasonStartYear, seasonStartMonth, episode - 1);
-    const endsAt = addMonthsKst(seasonStartYear, seasonStartMonth, episode);
-    rows.push({
-      id: `S${seasonNumber}LSE${episode}`,
-      season_number: seasonNumber,
-      league_type: "S",
-      episode,
-      name: `S${seasonNumber}LSE${episode}`,
-      starts_at: startsAt,
-      ends_at: endsAt,
-      registration_opens_at: minusDays(startsAt, 7),
-      early_confirm_opens_at: minusDays(endsAt, 7),
-      created_at: createdAt,
-    });
-  }
-
-  for (let episode = 1; episode <= 2; episode += 1) {
-    const startsAt = addMonthsKst(seasonStartYear, seasonStartMonth, (episode - 1) * 3);
-    const endsAt = addMonthsKst(seasonStartYear, seasonStartMonth, episode * 3);
-    rows.push({
-      id: `S${seasonNumber}LME${episode}`,
-      season_number: seasonNumber,
-      league_type: "M",
-      episode,
-      name: `S${seasonNumber}LME${episode}`,
-      starts_at: startsAt,
-      ends_at: endsAt,
-      registration_opens_at: minusDays(startsAt, 7),
-      early_confirm_opens_at: minusDays(endsAt, 14),
-      created_at: createdAt,
-    });
-  }
-
-  rows.push({
-    id: `S${seasonNumber}LLE1`,
-    season_number: seasonNumber,
-    league_type: "L",
-    episode: 1,
-    name: `S${seasonNumber}LLE1`,
-    starts_at: kstUtcIso(seasonStartYear, seasonStartMonth, 1),
-    ends_at: seasonEnd,
-    registration_opens_at: minusDays(kstUtcIso(seasonStartYear, seasonStartMonth, 1), 7),
-    early_confirm_opens_at: minusDays(seasonEnd, 28),
-    created_at: createdAt,
-  });
-
+  // Concurrent page requests and the daily cron can discover the same missing season.
   await dbBatch(
-    rows.map((row) => ({
-      sql: `INSERT OR IGNORE INTO leagues
+    missing.map((league) => ({
+      sql: `INSERT INTO leagues
         (id, season_number, league_type, episode, name, starts_at, ends_at, registration_opens_at, early_confirm_opens_at, created_at)
-       VALUES
-        (@id, @season_number, @league_type, @episode, @name, @starts_at, @ends_at, @registration_opens_at, @early_confirm_opens_at, @created_at)`,
-      args: leagueInsertArgs(row),
+        VALUES (@id, @season_number, @league_type, @episode, @name, @starts_at, @ends_at, @registration_opens_at, @early_confirm_opens_at, @created_at)
+        ON CONFLICT DO NOTHING`,
+      args: { ...league, created_at: createdAt },
     }))
   );
 }
