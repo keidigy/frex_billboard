@@ -416,7 +416,7 @@ export async function registerLeagueEntryAction(
       submittedAt: now,
     };
   } catch (error) {
-    return { ok: false, error: registrationError(error), submittedAt: nowIso() };
+    return { ok: false, leagueId: value(formData, "leagueId"), error: registrationError(error), submittedAt: nowIso() };
   }
 
   redirect(registrationSuccessUrl(successState));

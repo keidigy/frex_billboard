@@ -1,11 +1,10 @@
 import { SubmitButton } from "@/components/SubmitButton";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
-import { SettingsClient } from "@/components/SettingsClient";
-import { changePasswordAction, type RegisterLeagueEntryState } from "@/lib/actions";
+import { SettingsClient, type MyEntry } from "@/components/SettingsClient";
+import { changePasswordAction } from "@/lib/actions";
 import { getCurrentUser, redirectIfPasswordResetRequired } from "@/lib/auth";
-import { countUsers } from "@/lib/db";
-import { formatDateTime } from "@/lib/format";
+import { countUsers, dbAll } from "@/lib/db";
 import { getRegistrableLeagues } from "@/lib/leagues";
 
 export const dynamic = "force-dynamic";
@@ -13,31 +12,8 @@ export const dynamic = "force-dynamic";
 type SettingsSearchParams = {
   entryStatus?: string;
   leagueName?: string;
-  stockName?: string;
-  symbol?: string;
-  startPrice?: string;
-  provider?: string;
-  manualPriceRequired?: string;
   submittedAt?: string;
 };
-
-function initialRegistrationState(params: SettingsSearchParams): RegisterLeagueEntryState {
-  const action = params.entryStatus === "updated" ? "updated" : params.entryStatus === "created" ? "created" : null;
-  if (!action) return { ok: false };
-
-  const startPrice = Number(params.startPrice);
-  return {
-    ok: true,
-    action,
-    leagueName: params.leagueName,
-    stockName: params.stockName,
-    symbol: params.symbol,
-    startPrice: Number.isFinite(startPrice) ? startPrice : undefined,
-    provider: params.provider,
-    manualPriceRequired: params.manualPriceRequired === "1",
-    submittedAt: params.submittedAt,
-  };
-}
 
 export default async function SettingsPage({
   searchParams,
@@ -51,19 +27,35 @@ export default async function SettingsPage({
   const params = await searchParams;
   const leagues = await getRegistrableLeagues();
 
+  const entries = leagues.length ? await dbAll<MyEntry>(
+    `SELECT league_id, stock_name, symbol, market, currency, reason, updated_at
+     FROM league_entries WHERE user_id = ? AND league_id IN (${leagues.map(() => "?").join(",")})`,
+    [user.id, ...leagues.map(l => l.id)]
+  ) : [];
+  const registrations = leagues.map(league => ({
+    ...league, entry: entries.find(entry => entry.league_id === league.id) ?? null,
+  }));
+  const saved = registrations.find(l => l.name === params.leagueName && l.entry && l.entry.updated_at === params.submittedAt);
+
   return (
     <AppShell user={user}>
-      <section className="hero-row">
-        <div>
-          <p className="eyebrow">Custom</p>
-          <h1>설정 및 종목 등록</h1>
-          <p className="subtle">비밀번호를 변경하고 등록 가능한 리그의 종목을 선택합니다.</p>
-        </div>
-      </section>
-
-      <section className="two-column">
-        <article className="card">
-          <h2>비밀번호 변경</h2>
+      <div className="settings-page">
+        <h1>설정 및 종목 등록</h1>
+        {saved?.entry && (params.entryStatus === "updated" || params.entryStatus === "created") && (
+          <p className="inline-success" role="status">
+            {saved.name}에 {saved.entry.stock_name} ({saved.entry.symbol}) {params.entryStatus === "updated" ? "수정" : "등록"} 완료.
+          </p>
+        )}
+        {leagues.length ? (
+          <SettingsClient key={registrations.map(l => l.id + l.entry?.updated_at).join(",")} leagues={registrations} />
+        ) : (
+          <section className="card">
+            <h2>내 다음 리그 신청 내역</h2>
+            <p className="empty">현재 등록 가능한 리그가 없습니다.</p>
+          </section>
+        )}
+        <details className="card password-options">
+          <summary>비밀번호 변경</summary>
           <form action={changePasswordAction} className="form-stack">
             <label>
               현재 비밀번호
@@ -79,25 +71,8 @@ export default async function SettingsPage({
             </label>
             <SubmitButton>변경</SubmitButton>
           </form>
-        </article>
-        <article className="card">
-          <h2>등록 가능 리그</h2>
-          {leagues.length ? (
-            <ul className="plain-list">
-              {leagues.map((league) => (
-                <li key={league.id}>
-                  <strong>{league.name}</strong>
-                  <span>{formatDateTime(league.starts_at)} (KST)</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="empty">현재 등록 가능한 리그가 없습니다.</p>
-          )}
-        </article>
-      </section>
-
-      {leagues.length ? <SettingsClient leagues={leagues} initialRegisterState={initialRegistrationState(params)} /> : null}
+        </details>
+      </div>
     </AppShell>
   );
 }

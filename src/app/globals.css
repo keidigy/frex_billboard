@@ -706,6 +706,112 @@ h2 {
   grid-column: span 1;
 }
 
+.settings-page {
+  max-width: 1080px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.settings-page .two-column {
+  margin: 0;
+  scroll-margin-top: 85px;
+}
+
+.settings-page summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.settings-page .form-stack summary {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.my-entries.card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.registration-head, .my-stock {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.registration-head {
+  flex-wrap: wrap;
+  padding: 22px 24px;
+}
+
+.deadline, .changed-at, .registration-row small, .registration-foot, .my-stock {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.deadline { margin-left: auto; }
+.registration-row small { display: block; margin-top: 5px; }
+.my-stock strong { font-size: 15px; color: var(--text); }
+.my-stock { overflow-wrap: anywhere; }
+.my-stock summary { margin-top: 6px; color: var(--accent); }
+.my-stock p { white-space: pre-wrap; line-height: 1.6; margin-bottom: 0; }
+
+.stock-initial {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  background: var(--accent);
+  color: white;
+  border-radius: 50%;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+.registration-row, .registration-foot {
+  padding: 17px 24px;
+  border-top: 1px solid var(--line);
+}
+
+.registration-row {
+  display: grid;
+  align-items: center;
+  gap: 14px;
+  grid-template-columns: 1fr 1.8fr 1fr minmax(146px, 1.2fr) 86px;
+}
+
+.registration-labels {
+  padding-block: 11px;
+  background: #f8fafc;
+  color: #546580;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.registration-row .status { justify-self: start; white-space: nowrap; }
+.registered { background: #e7f8f1; color: var(--up); }
+.registration-row button { font-size: 14px; padding-inline: 8px; }
+.change-stock { background: white; color: #334155; border: 1px solid var(--line); }
+.change-stock:hover { border-color: var(--accent); }
+
+@media (max-width: 800px) {
+  .registration-head, .registration-row, .registration-foot { padding: 16px; }
+  .deadline { width: 100%; margin: 0; }
+  .registration-head h2 { font-size: 17px; }
+  .registration-row { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+  .registration-labels { display: none; }
+  .registration-row .status { grid-area: 1 / 2; justify-self: end; }
+  .registration-row button { grid-area: 2 / 2; min-width: 76px; }
+  .league-label small { display: inline-block; margin-left: 7px; }
+  .changed-at { grid-column: 1 / -1; font-size: 12px; }
+  .changed-at::before { content: "최종 변경 (KST) "; }
+  .my-stock { gap: 8px; }
+  .stock-initial { width: 30px; height: 30px; font-size: 14px; }
+}
+
 .plain-list,
 .check-list {
   display: grid;
