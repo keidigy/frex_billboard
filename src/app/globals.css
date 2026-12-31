@@ -735,7 +735,7 @@ h2 {
   overflow: hidden;
 }
 
-.registration-head, .my-stock {
+.registration-head {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -758,19 +758,6 @@ h2 {
 .my-stock summary { margin-top: 6px; color: var(--accent); }
 .my-stock p { white-space: pre-wrap; line-height: 1.6; margin-bottom: 0; }
 
-.stock-initial {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  flex: none;
-  background: var(--accent);
-  color: white;
-  border-radius: 50%;
-  font-size: 17px;
-  font-weight: bold;
-}
-
 .registration-row, .registration-foot {
   padding: 17px 24px;
   border-top: 1px solid var(--line);
@@ -782,6 +769,8 @@ h2 {
   gap: 14px;
   grid-template-columns: 1fr 1.8fr 1fr minmax(146px, 1.2fr) 86px;
 }
+
+.registration-row.active { background: #eff6ff; }
 
 .registration-labels {
   padding-block: 11px;
@@ -808,8 +797,6 @@ h2 {
   .league-label small { display: inline-block; margin-left: 7px; }
   .changed-at { grid-column: 1 / -1; font-size: 12px; }
   .changed-at::before { content: "최종 변경 (KST) "; }
-  .my-stock { gap: 8px; }
-  .stock-initial { width: 30px; height: 30px; font-size: 14px; }
 }
 
 .plain-list,
