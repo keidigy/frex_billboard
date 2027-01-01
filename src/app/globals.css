@@ -11,6 +11,10 @@
   --danger: #b91c1c;
   --up: #d52d36;
   --down: #0066cc;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Apple SD Gothic Neo", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -.025em;
+  line-height: 1.5;
 }
 
 * {
@@ -25,9 +29,6 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Apple SD Gothic Neo", sans-serif;
-  -webkit-font-smoothing: antialiased;
-  font-variant-numeric: tabular-nums;
 }
 
 :focus-visible { outline: 3px solid #0071e3; outline-offset: 2px; }
@@ -101,6 +102,7 @@ input,
 select,
 textarea {
   font: inherit;
+  letter-spacing: inherit;
 }
 
 button,
@@ -142,7 +144,6 @@ table {
 
 th,
 td {
-  border-bottom: 1px solid var(--line);
   padding: 10px 8px;
   text-align: left;
   vertical-align: middle;
@@ -155,14 +156,15 @@ th {
   font-weight: 500;
 }
 
+tbody tr { border-top: 1px solid var(--line); }
 tbody tr:hover { background: #fafafc; }
-tbody tr:last-child td { border-bottom: 0; }
 td strong { font-weight: 600; }
 
 td small {
   display: block;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 400;
   margin-top: 2px;
 }
 
@@ -176,10 +178,6 @@ td small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.dashboard-table .stock-cell strong {
-  max-width: clamp(70px, 6vw, 118px);
 }
 
 .stock-cell.has-selection-reason {
@@ -202,6 +200,7 @@ td small {
   backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--line);
   display: flex;
+  justify-content: space-between;
   gap: 24px;
   min-height: 64px;
   padding: 0 24px;
@@ -213,6 +212,7 @@ td small {
 .brand {
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
   gap: 10px;
   font-size: 20px;
   color: var(--text);
@@ -235,12 +235,11 @@ td small {
   flex: 1;
 }
 
-.main-nav a,
-.icon-link,
-.ghost-button {
+.main-nav a {
   border-radius: 7px;
   color: #334155;
   padding: 9px 11px;
+  white-space: nowrap;
 }
 
 .main-nav a:hover,
@@ -260,14 +259,16 @@ td small {
 }
 
 .ghost-button {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 7px;
+  min-height: 44px;
+  padding: 0;
   font-size: 13px;
   white-space: nowrap;
   background: transparent;
   color: var(--text);
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .icon-link {
@@ -282,16 +283,23 @@ td small {
 
 .page {
   margin: 0 auto;
-  max-width: 1480px;
-  padding: 28px 24px 64px;
+  width: min(1120px, 90%);
+  padding: 46px 0 80px;
+  font-variant-numeric: tabular-nums;
 }
 
 .hero-row {
-  align-items: flex-end;
+  align-items: center;
   display: flex;
   justify-content: space-between;
   gap: 18px;
-  margin-bottom: 22px;
+  margin-bottom: 26px;
+}
+
+.hero-row .subtle {
+  margin: 6px 0 0;
+  font-size: 14px;
+  word-break: keep-all;
 }
 
 h1,
@@ -300,13 +308,16 @@ h2 {
 }
 
 h1 {
-  font-size: 38px;
+  font-size: clamp(28px, 4vw, 44px);
+  font-weight: 700;
   line-height: 1.2;
+  letter-spacing: -.055em;
 }
 
 h2 {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 650;
+  letter-spacing: -.045em;
 }
 
 .eyebrow {
@@ -326,8 +337,8 @@ h2 {
   background: var(--panel);
   border-radius: var(--panel-radius);
   color: var(--text);
-  min-width: 270px;
-  padding: 18px;
+  min-width: min(270px, 100%);
+  padding: 18px clamp(20px, 2.5vw, 36px);
 }
 
 .index-box-button {
@@ -350,11 +361,16 @@ h2 {
   display: block;
 }
 
-.index-box strong {
+.index-box strong,
+.npi-dialog-head > strong {
+  font-size: clamp(21px, 2.1vw, 28px);
   font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -.045em;
+}
+
+.index-box strong {
   display: block;
-  font-size: 34px;
-  line-height: 1.1;
   margin: 6px 0;
 }
 
@@ -397,10 +413,6 @@ h2 {
   grid-template-columns: 1fr auto auto;
 }
 
-.npi-dialog-head > strong {
-  font-size: 30px;
-}
-
 .npi-close {
   align-items: center;
   background: var(--panel-strong);
@@ -415,7 +427,7 @@ h2 {
 
 .dashboard-grid {
   display: grid;
-  gap: 16px;
+  gap: 22px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
@@ -423,15 +435,14 @@ h2 {
 .card {
   background: var(--panel);
   border-radius: var(--panel-radius);
-}
-
-.league-panel {
   min-width: 0;
-  padding: 16px;
+  padding: 30px 36px;
 }
 
-.card {
-  padding: 18px;
+.league-panel { container-type: inline-size; }
+
+@media (min-width: 1101px) {
+  .league-panel { padding: 22px 16px; }
 }
 
 .panel-head {
@@ -458,7 +469,7 @@ h2 {
 .meta-grid {
   color: var(--muted);
   display: grid;
-  font-size: 12px;
+  font-size: 14px;
   gap: 4px;
   margin: 14px 0;
 }
@@ -470,7 +481,6 @@ h2 {
 
 .prize-table :is(th, td):not(:first-child) {
   text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 .prize-table th small { display: block; font-size: 11px; font-weight: 500; }
@@ -482,15 +492,34 @@ h2 {
 
 .dashboard-table th,
 .dashboard-table td {
-  font-size: 12px;
   padding: 8px 3px;
 }
 
+.dashboard-table :is(th, td):last-child:empty { padding-inline: 0; }
 .dashboard-table .stock-cell { min-width: 0; }
+.dashboard-table .stock-cell strong { max-width: clamp(54px, 22cqi, 150px); }
 .dashboard-table .small-button { padding: 6px; }
 
 .dashboard-table :is(th, td):nth-child(n+4) {
   text-align: right;
+}
+
+/* Stack prices, and pair the rank with the name when the confirm button needs room. */
+@container (width < 390px) {
+  .dashboard-table .stock-cell small { white-space: normal; }
+  .dashboard-table:has(.small-button) :is(th, td):first-child,
+  .dashboard-table :is(th, td):nth-child(4) {
+    display: block;
+    padding-bottom: 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .dashboard-table:has(.small-button) :is(th, td):nth-child(2),
+  .dashboard-table :is(th, td):nth-child(5) {
+    display: block;
+    padding-top: 2px;
+    color: var(--text);
+  }
 }
 
 .inactive-rank {
@@ -548,7 +577,7 @@ h2 {
 .inline-error {
   border-radius: 6px;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   margin: 0;
   padding: 7px 8px;
 }
@@ -662,7 +691,7 @@ h2 {
   color: #334155;
   display: grid;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 500;
   gap: 7px;
 }
 
@@ -721,8 +750,10 @@ h2 {
   gap: 20px;
 }
 
-.settings-page .two-column {
-  margin: 0;
+.settings-page .two-column { margin: 0; }
+
+.settings-page .two-column,
+.league-results .card {
   scroll-margin-top: 85px;
 }
 
@@ -1008,8 +1039,10 @@ h2 {
 
 .adjust-row {
   align-items: center;
-  grid-template-columns: minmax(160px, 1fr) 110px minmax(140px, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) 22% 30% max-content;
 }
+
+.adjust-row small { display: block; }
 
 .adjust-row.pending {
   border-color: #f97316;
@@ -1028,7 +1061,7 @@ h2 {
   align-items: center;
   display: flex;
   gap: 8px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .toggle-row input[type="checkbox"] {
@@ -1048,7 +1081,7 @@ h2 {
   .admin-grid,
   .debug-grid,
   .history-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .league-index {
@@ -1057,42 +1090,51 @@ h2 {
   }
 }
 
+@media (max-width: 850px) {
+  :root { --panel-radius: 22px; }
+  .page { width: 93%; }
+  .league-panel, .card { padding: 22px; }
+}
+
 @media (max-width: 760px) {
   .rankings-table-wrap :is(td, th) { padding-inline: 3px; }
-  .rankings-table-wrap table { font-size: 13px; }
-  :root { --panel-radius: 22px; }
+  .auth-page.wide { flex-direction: column; }
+  .adjust-row { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 680px) {
   table { font-size: 14px; }
   h2 { font-size: 21px; }
   .topbar {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px;
-    position: static;
+    flex-wrap: wrap;
+    gap: 0;
+    padding: 4px 12px 8px;
   }
 
-  .main-nav,
-  .top-actions,
-  .hero-row,
-  .auth-page.wide {
-    flex-direction: column;
+  .main-nav {
+    order: 1;
+    flex-basis: 100%;
+    font-size: clamp(13px, 3.6vw, 15px);
   }
+
+  .main-nav a {
+    flex: 1 0 auto;
+    text-align: center;
+    padding: 10px 6px;
+  }
+
+  .page { padding: 28px 0 44px; }
 
   .hero-row {
     align-items: stretch;
+    flex-direction: column;
+    margin: 0 4px 18px;
   }
 
-  .page {
-    padding: 18px 12px 40px;
-  }
-
-  h1 {
-    font-size: 28px;
-  }
-
-  .adjust-row {
-    grid-template-columns: 1fr;
-  }
+  .dashboard-grid { gap: 15px; }
+  .index-box span, .index-box small { font-size: 13px; }
+  .index-box strong, .npi-dialog-head > strong { font-size: clamp(17px, 5vw, 21px); }
+  .settings-page .two-column, .league-results .card { scroll-margin-top: 115px; }
 
   .npi-overlay {
     padding: 12px;
@@ -1106,8 +1148,8 @@ h2 {
   .npi-dialog-head {
     gap: 10px;
   }
+}
 
-  .npi-dialog-head > strong {
-    font-size: 22px;
-  }
+@media (max-width: 380px) {
+  .league-panel, .card { padding: 16px; }
 }
