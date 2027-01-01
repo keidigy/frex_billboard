@@ -1,12 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { LineChart, type ChartSeries } from "@/components/LineChart";
+import dynamic from "next/dynamic";
+import type { PortfolioIndexPoint } from "@/lib/portfolio";
 import { LoadingOverlay } from "./LoadingOverlay";
+
+const PortfolioChart = dynamic(() => import("./PortfolioChart"), {
+  ssr: false,
+  loading: () => <LoadingOverlay inline />,
+});
 
 export function PortfolioIndexPanel({ value }: { value: number; }) {
   const [open, setOpen] = useState(false);
-  const [series, setSeries] = useState<ChartSeries[] | null>(null);
+  const [series, setSeries] = useState<PortfolioIndexPoint[] | null>(null);
   const [failed, setFailed] = useState(false);
   const close = useCallback(() => setOpen(false), []);
 
@@ -21,7 +27,7 @@ export function PortfolioIndexPanel({ value }: { value: number; }) {
         return response.json();
       })
       .then(values => {
-        if (!controller.signal.aborted) setSeries([{ label: "NPI", values }]);
+        if (!controller.signal.aborted) setSeries(values);
       })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     const previousOverflow = document.body.style.overflow;
@@ -78,7 +84,7 @@ export function PortfolioIndexPanel({ value }: { value: number; }) {
                 ×
               </button>
             </div>
-            {series ? <LineChart series={series} mode="index" /> : (
+            {series ? <PortfolioChart points={series} /> : (
               failed ? <p role="alert">추이를 불러오지 못했습니다. 다시 열어 주세요.</p> : <LoadingOverlay inline />
             )}
           </section>

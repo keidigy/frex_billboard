@@ -346,12 +346,11 @@ h2 {
   width: 100%;
 }
 
-.npi-dialog .chart-wrap {
+.npi-chart {
+  height: clamp(245px, 48vh, 420px);
   margin-top: 18px;
-}
-
-.npi-dialog .chart-wrap svg {
-  max-height: 480px;
+  cursor: crosshair;
+  font-variant-numeric: tabular-nums;
 }
 
 .npi-dialog-head {
