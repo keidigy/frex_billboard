@@ -79,3 +79,34 @@ test("search runs concurrently, tolerates failure and preserves provider priorit
   assert.equal(results.length, 1);
   assert.equal(results[0].source, providers[0].name);
 });
+
+test("prizes follow closed league results, fines, paid fees and corrections", async () => {
+  const { getPrizeRankings } = await import("../src/lib/rankings.ts");
+  const end = "2026-12-31T20:00:00.000Z";
+  await dbRun("UPDATE debug_state SET value=? WHERE key='now'", ["2026-12-31T19:59:59.999Z"]);
+  await leagues.ensureDefaultLeagues();
+  for (let i = 1; i <= 9; i++) {
+    const id = "player" + i;
+    await dbRun(`INSERT INTO users(id,password_hash,real_name,role,approval_status,active_status,created_at,updated_at)
+      VALUES (?,'unused',?,'member','approved','active',?,?)`, [id, id, end, end]);
+    for (const league of ["S3LSE6", "S3LME2", "S3LLE1"]) {
+      await dbRun(`INSERT INTO league_entries(id,league_id,user_id,stock_name,symbol,market,start_price,currency,
+        current_price,ranking_price,ended_at,start_price_finalized_at,created_at,updated_at)
+        VALUES (?,?,?,'Test',?,'US',100,'USD',?,?,?,?,?,?)`,
+        [league + id, league, id, id, i, 110 - i, end, end, end, end]);
+    }
+  }
+  const players = async () => (await getPrizeRankings()).filter(row => row.userId.startsWith("player"));
+  assert.deepEqual(await players(), []);
+  await dbRun("UPDATE debug_state SET value=? WHERE key='now'", [end]);
+  const rows = await players();
+  assert.deepEqual(rows.map(row => row.prize), [243000, 145800, 97200, 0, 0, 0, 0, -18000, -18000]);
+  assert.equal(rows.reduce((sum, row) => sum + row.net, 0), 0);
+  assert.equal(rows[7].rank, rows[8].rank);
+  await dbRun("UPDATE league_entries SET ranking_price=109 WHERE id='S3LSE6player2'");
+  assert.equal((await players())[0].prize, 237900);
+  await dbRun("UPDATE league_entries SET disqualified=1 WHERE id='S3LSE6player9'");
+  const updated = await players();
+  assert.equal(updated[0].prize, 217500 + 17200);
+  assert.equal(updated.find(row => row.userId === "player9")?.net, -60000);
+});

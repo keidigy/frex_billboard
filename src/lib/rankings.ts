@@ -1,6 +1,51 @@
-import { getAllLeagues, getEntriesByLeague, rankEntries } from "@/lib/leagues";
+import { getAllLeagues, getDebugNow, getEntriesByLeague, rankEntries } from "@/lib/leagues";
+import type { LeagueType } from "@/lib/types";
 
-export type HistoricalRankingMode = "medal" | "score";
+export type HistoricalRankingMode = "medal" | "score" | "prize";
+
+const prizeRules = {
+  S: { fee: 5000, penalty: 3000 },
+  M: { fee: 15000, penalty: 5000 },
+  L: { fee: 30000, penalty: 10000 },
+} satisfies Record<LeagueType, { fee: number; penalty: number }>;
+const shares = [50, 30, 20];
+
+export async function getPrizeRankings() {
+  const now = (await getDebugNow()).toISOString();
+  const leagues = (await getAllLeagues()).filter(league => league.ends_at <= now);
+  const groups = await getEntriesByLeague(leagues);
+  const totals = new Map<string, { userId: string; realName: string; prize: number; net: number }>();
+
+  for (const league of leagues) {
+    const ranked = rankEntries(groups.get(league.id)!);
+    const { fee, penalty } = prizeRules[league.league_type];
+    const fine = (rank: number) => rank === 8 || rank === 9 ? penalty : 0;
+    const pool = ranked.reduce((sum, entry) => sum + fee + fine(entry.rank), 0);
+
+    for (let i = 0; i < ranked.length;) {
+      const rank = ranked[i].rank;
+      let end = i + 1;
+      while (end < ranked.length && ranked[end].rank === rank) end++;
+      // Tied players share the awards for the places they occupy.
+      const percent = shares.slice(i, end).reduce((sum, share) => sum + share, 0);
+      const award = Math.floor(pool * percent / 100 / (end - i));
+      for (; i < end; i++) {
+        const { user_id: userId, real_name: realName } = ranked[i];
+        const row = totals.get(userId) ?? { userId, realName, prize: 0, net: 0 };
+        row.prize += award - fine(rank);
+        row.net += award - fine(rank) - fee;
+        totals.set(userId, row);
+      }
+    }
+  }
+
+  const rows = [...totals.values()].sort((a, b) => b.prize - a.prize || a.realName.localeCompare(b.realName, "ko"));
+  let rank = 0;
+  return rows.map((row, index) => {
+    if (row.prize !== rows[index - 1]?.prize) rank = index + 1;
+    return { ...row, rank };
+  });
+}
 
 export type HistoricalRankingRow = {
   userId: string;
@@ -23,7 +68,7 @@ function leagueWeight(type: string) {
   return 1;
 }
 
-export async function getHistoricalRankings(mode: HistoricalRankingMode) {
+export async function getHistoricalRankings(mode: Exclude<HistoricalRankingMode, "prize">) {
   const leagues = await getAllLeagues();
   const groups = await getEntriesByLeague(leagues);
   const byUser = new Map<string, HistoricalRankingRow>();

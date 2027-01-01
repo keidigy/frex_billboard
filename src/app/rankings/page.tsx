@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { getCurrentUser, redirectIfPasswordResetRequired } from "@/lib/auth";
 import { countUsers } from "@/lib/db";
-import { getHistoricalRankings, type HistoricalRankingMode } from "@/lib/rankings";
+import { getHistoricalRankings, getPrizeRankings, type HistoricalRankingMode } from "@/lib/rankings";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +13,8 @@ export default async function RankingsPage({ searchParams }: { searchParams: Pro
   if (!user) redirect("/login");
   redirectIfPasswordResetRequired(user);
   const params = await searchParams;
-  const mode = params.mode === "score" ? "score" : "medal";
-  const rows = await getHistoricalRankings(mode);
+  const mode = params.mode === "score" || params.mode === "prize" ? params.mode : "medal";
+  const rows = mode === "prize" ? [] : await getHistoricalRankings(mode);
 
   return (
     <AppShell user={user}>
@@ -30,9 +30,13 @@ export default async function RankingsPage({ searchParams }: { searchParams: Pro
           <Link className={mode === "score" ? "active" : ""} href="/rankings?mode=score">
             점수순
           </Link>
+          <Link className={mode === "prize" ? "active" : ""} href="/rankings?mode=prize">
+            상금순
+          </Link>
         </div>
       </section>
       <article className="card">
+        {mode === "prize" ? <PrizeTable /> : (
         <div className="table-scroll rankings-table-wrap">
           <table>
             <thead>
@@ -78,7 +82,37 @@ export default async function RankingsPage({ searchParams }: { searchParams: Pro
             </tbody>
           </table>
         </div>
+        )}
       </article>
     </AppShell>
+  );
+}
+
+async function PrizeTable() {
+  const rows = await getPrizeRankings();
+  return (
+    <div className="table-scroll">
+      <table className="prize-table">
+        <thead>
+          <tr>
+            <th>이름</th>
+            <th>누적상금<small>(상금 - 벌금)</small></th>
+            <th>순 누적상금<small>(참가비 제외)</small></th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(row => (
+            <tr key={row.userId}>
+              <td><small>{row.rank}위</small> {row.realName}</td>
+              <td><strong>{row.prize.toLocaleString("ko-KR")}원</strong></td>
+              <td>{row.net.toLocaleString("ko-KR")}원</td>
+            </tr>
+          ))}
+          {!rows.length && (
+            <tr><td colSpan={3} className="empty-cell">종료된 리그 결과가 없습니다.</td></tr>
+          )}
+        </tbody>
+      </table>
+    </div>
   );
 }
