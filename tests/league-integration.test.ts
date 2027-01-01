@@ -110,3 +110,29 @@ test("prizes follow closed league results, fines, paid fees and corrections", as
   assert.equal(updated[0].prize, 217500 + 17200);
   assert.equal(updated.find(row => row.userId === "player9")?.net, -60000);
 });
+
+test("archived leagues charge by calendar month without changing NPI", async () => {
+  const { getPrizeRankings } = await import("../src/lib/rankings.ts");
+  const before = await leagues.getRebalancedPortfolioIndex();
+  const series = await leagues.getRebalancedPortfolioIndexSeries();
+  const start = "2026-01-31T20:00:00.000Z";
+  for (const [type, month] of [["M", "03"], ["L", "06"]]) {
+    const end = `2026-${month}-${type === "M" ? "31" : "30"}T20:00:00.000Z`;
+    const id = "S2L" + type + "E1";
+    await dbRun("INSERT INTO leagues VALUES (?,2,?,1,?,?,?,?,?,?)", [id, type, id, start, end, start, start, end]);
+    for (let i = 1; i <= 9; i++) {
+      const player = "archive" + i;
+      await dbRun(`INSERT OR IGNORE INTO users(id,password_hash,real_name,role,approval_status,active_status,created_at,updated_at)
+        VALUES (?,'unused',?,'member','approved','active',?,?)`, [player, player, start, start]);
+      await dbRun(`INSERT INTO league_entries(id,league_id,user_id,stock_name,symbol,market,start_price,currency,
+        end_price,ranking_price,ended_at,start_price_finalized_at,created_at,updated_at)
+        VALUES (?,?,?,'Test',?,'US',100,'USD',?,?,?,?,?,?)`,
+        [id + player, id, player, player, 200 - i, 200 - i, end, start, start, end]);
+    }
+  }
+  const rows = (await getPrizeRankings()).filter(row => row.userId.startsWith("archive"));
+  assert.equal(rows[0].prize, 50000 + 122500);
+  assert.equal(rows[8].net, -35000 - 15000);
+  assert.equal(await leagues.getRebalancedPortfolioIndex(), before);
+  assert.deepEqual(await leagues.getRebalancedPortfolioIndexSeries(), series);
+});

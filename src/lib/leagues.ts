@@ -275,7 +275,8 @@ function dashboardRows(
       status: entry.manual_price_required ? "시작가 보정 필요" : "시작가 확정 대기",
     }));
 
-  const inactiveRows = members
+  // Imported standings only identify participants, not absent members.
+  const inactiveRows = (league.season_number < 3 ? [] : members)
     .filter((member) => {
       const entry = entryByUserId.get(member.id);
       return !rankedUserIds.has(member.id) && (entry == null || entry.start_price_finalized_at != null);
@@ -326,7 +327,7 @@ export async function getPortfolioIndex(leagueIds: string[]) {
          ELSE COALESCE(current_price, start_price)
        END AS basis
      FROM league_entries
-     WHERE league_id IN (${placeholders})
+     WHERE league_id IN (SELECT id FROM leagues WHERE season_number >= 3 AND id IN (${placeholders}))
        AND disqualified = 0
        AND start_price_finalized_at IS NOT NULL`,
     leagueIds
@@ -347,7 +348,7 @@ async function loadPortfolio(now: string) {
        END / e.start_price), 1) AS factor
      FROM leagues l LEFT JOIN league_entries e ON e.league_id = l.id
        AND e.disqualified = 0 AND e.start_price_finalized_at IS NOT NULL
-     WHERE l.starts_at <= ? GROUP BY l.id ORDER BY l.starts_at`, [now]
+     WHERE l.season_number >= 3 AND l.starts_at <= ? GROUP BY l.id ORDER BY l.starts_at`, [now]
   );
   return calculateRebalancedPortfolioIndex(rows.map(row => ({
     leagueType: row.league_type, startsAt: row.starts_at, factor: row.factor,
@@ -388,7 +389,7 @@ export async function getRebalancedPortfolioIndexSeries() {
 }
 
 async function loadPortfolioSeries(currentValue: number) {
-  const leagues = await getStartedLeagues();
+  const leagues = (await getStartedLeagues()).filter(league => league.season_number >= 3);
   if (!leagues.length) return [{ date: (await getDebugNow()).toISOString(), value: currentValue }];
 
   const placeholders = leagues.map(() => "?").join(",");

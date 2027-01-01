@@ -1,13 +1,14 @@
 import { getAllLeagues, getDebugNow, getEntriesByLeague, rankEntries } from "@/lib/leagues";
-import type { LeagueType } from "@/lib/types";
+import { kstDateKey } from "@/lib/daily-price-policy";
 
 export type HistoricalRankingMode = "medal" | "score" | "prize";
 
-const prizeRules = {
-  S: { fee: 5000, penalty: 3000 },
-  M: { fee: 15000, penalty: 5000 },
-  L: { fee: 30000, penalty: 10000 },
-} satisfies Record<LeagueType, { fee: number; penalty: number }>;
+const penalties = { S: 3000, M: 5000, L: 10000 };
+
+function monthIndex(iso: string) {
+  const [year, month] = kstDateKey(iso)!.split("-").map(Number);
+  return year * 12 + month;
+}
 const shares = [50, 30, 20];
 
 export async function getPrizeRankings() {
@@ -18,7 +19,9 @@ export async function getPrizeRankings() {
 
   for (const league of leagues) {
     const ranked = rankEntries(groups.get(league.id)!);
-    const { fee, penalty } = prizeRules[league.league_type];
+    // League end is the exclusive 05:00 KST boundary of the next month.
+    const fee = 5000 * (monthIndex(league.ends_at) - monthIndex(league.starts_at));
+    const penalty = penalties[league.league_type];
     const fine = (rank: number) => rank === 8 || rank === 9 ? penalty : 0;
     const pool = ranked.reduce((sum, entry) => sum + fee + fine(entry.rank), 0);
 
