@@ -15,7 +15,7 @@ export function AppShell({ user, children }: { user: User; children: React.React
           <strong>Billboard</strong>
         </Link>
         <nav className="main-nav" aria-label="Primary">
-          <Link href="/">대시보드</Link>
+          <Link href="/">리더보드</Link>
           <Link href="/rankings">역대 순위표</Link>
           <Link href="/leagues">역대 모든 리그 결과</Link>
         </nav>
