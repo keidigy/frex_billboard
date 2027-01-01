@@ -19,10 +19,7 @@ export default async function RankingsPage({ searchParams }: { searchParams: Pro
   return (
     <AppShell user={user}>
       <section className="hero-row">
-        <div>
-          <p className="eyebrow">History</p>
-          <h1>역대 순위표</h1>
-        </div>
+        <h1>역대 순위표</h1>
         <div className="segmented">
           <Link className={mode === "medal" ? "active" : ""} href="/rankings?mode=medal">
             순위순

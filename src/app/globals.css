@@ -428,7 +428,7 @@ h2 {
 .dashboard-grid {
   display: grid;
   gap: 22px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .league-panel,
@@ -440,10 +440,6 @@ h2 {
 }
 
 .league-panel { container-type: inline-size; }
-
-@media (min-width: 1101px) {
-  .league-panel { padding: 22px 16px; }
-}
 
 .panel-head {
   align-items: flex-start;
@@ -490,9 +486,8 @@ h2 {
   overflow: visible;
 }
 
-.dashboard-table th,
-.dashboard-table td {
-  padding: 8px 3px;
+@container (width < 540px) {
+  .dashboard-table :is(th, td) { padding: 8px 3px; }
 }
 
 .dashboard-table :is(th, td):last-child:empty { padding-inline: 0; }
@@ -618,6 +613,32 @@ h2 {
   display: block;
   height: auto;
   width: 100%;
+}
+
+@media (min-width: 1101px) {
+  .league-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 24px 32px;
+    align-items: start;
+  }
+
+  .panel-head {
+    justify-content: flex-start;
+    align-items: center;
+  }
+
+  .meta-grid {
+    margin: 0;
+    align-self: center;
+    text-align: right;
+  }
+
+  .chart-wrap {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
 }
 
 .chart-zero {
@@ -1076,7 +1097,6 @@ h2 {
 }
 
 @media (max-width: 1100px) {
-  .dashboard-grid,
   .two-column,
   .admin-grid,
   .debug-grid,
