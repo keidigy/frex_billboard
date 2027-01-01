@@ -1,6 +1,7 @@
 "use client";
 
 import Link, { useLinkStatus } from "next/link";
+import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
 import { LoadingOverlay } from "./LoadingOverlay";
 
@@ -10,8 +11,10 @@ function NavigationProgress() {
 }
 
 export function NavigationLink({ children, ...props }: React.ComponentProps<typeof Link>) {
+  const pathname = usePathname();
+  const current = props.className !== "brand" && props.href === pathname;
   return (
-    <Link {...props}>
+    <Link aria-current={current ? "page" : undefined} {...props}>
       {children}
       <NavigationProgress />
     </Link>

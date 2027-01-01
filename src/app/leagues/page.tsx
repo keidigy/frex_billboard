@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { getCurrentUser, redirectIfPasswordResetRequired } from "@/lib/auth";
 import { countUsers } from "@/lib/db";
-import { formatMoney, formatPct, leagueTypeLabel } from "@/lib/format";
+import { formatDateTime, formatMoney, formatPct, leagueTypeLabel } from "@/lib/format";
 import { getLeagueViews, getStartedLeagues } from "@/lib/leagues";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +32,11 @@ export default async function LeaguesPage() {
               <article className="card" id={league.id} key={league.id}>
                 <p className="eyebrow">{league.name}</p>
                 <h2>{leagueTypeLabel(league.league_type)} 리그 결과</h2>
+                <p className="league-period subtle">
+                  <span>진행 기간 (KST)</span>
+                  <span><time dateTime={league.starts_at}>{formatDateTime(league.starts_at)}</time> ~</span>
+                  <time dateTime={league.ends_at}>{formatDateTime(league.ends_at)}</time>
+                </p>
                 <div className="table-scroll">
                   <table>
                     <thead>
