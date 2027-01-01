@@ -41,7 +41,7 @@ export async function Dashboard({ user }: { user: User }) {
     <>
       <section className="hero-row">
         <div>
-          <h1>대시보드</h1>
+          <h1>리더보드</h1>
           <p className="subtle">현재 열려 있거나 진행 중인 단기, 중기, 장기 리그 순위와 수익률 추이를 보여줍니다.</p>
         </div>
         <PortfolioIndexPanel value={portfolio} />
